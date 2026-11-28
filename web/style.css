@@ -775,3 +775,8 @@ dialog#detail {
 .proof-note {
   font-size: 12.5px;
 }
+/* A checkbox within a sentence, as in the footer. */
+.check.inline {
+  display: inline-flex;
+  vertical-align: middle;
+}

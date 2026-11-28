@@ -32,6 +32,7 @@ ts_project(
     deps = [
         ":node_modules/@noble/curves",
         ":node_modules/jose",
+        ":node_modules/posthog-js",
     ],
 )
 
@@ -107,9 +108,8 @@ js_run_binary(
     tool = ":gen_build_info",
 )
 
-# The one module of the site that is bundled: web/js/deps.ts with the
-# third-party code it imports, as a single file the others import like any
-# other. Not minified, so that it can be read.
+# Third-party parsing code (web/js/deps.ts), bundled into a single file the
+# other modules import like any other. Not minified, so that it can be read.
 esbuild(
     name = "deps_bundle",
     srcs = ["web/js/deps.ts"],
@@ -125,20 +125,44 @@ esbuild(
     ],
 )
 
+# PostHog (web/js/analytics_client.ts with posthog-js), bundled the same way
+# and fetched only when a visit may be counted: see web/js/analytics.ts.
+esbuild(
+    name = "analytics_bundle",
+    srcs = [
+        "web/js/analytics_client.ts",
+        "web/js/analytics_events.ts",
+    ],
+    entry_point = "web/js/analytics_client.ts",
+    format = "esm",
+    output = "web/bundled/analytics_client.js",
+    platform = "browser",
+    sourcemap = "",
+    target = "es2022",
+    deps = [":node_modules/posthog-js"],
+)
+
 js_binary(
     name = "gen_licenses",
     data = NODE_RUNTIME + [
         ":node_modules/@noble/curves",
         ":node_modules/jose",
+        ":node_modules/posthog-js",
     ],
     entry_point = "//tools:gen_licenses.js",
 )
 
-# The licences of the third-party code in the bundle, served beside it.
+# The licences of the third-party code in the bundles, served beside them.
 js_run_binary(
     name = "licenses",
-    srcs = [":deps_bundle"],
-    args = ["web/bundled/deps.js"],
+    srcs = [
+        ":analytics_bundle",
+        ":deps_bundle",
+    ],
+    args = [
+        "web/bundled/deps.js",
+        "web/bundled/analytics_client.js",
+    ],
     stdout = "web/third-party-licenses.txt",
     tool = ":gen_licenses",
 )
@@ -149,6 +173,7 @@ copy_to_directory(
     srcs = [
         "web/index.html",
         "web/style.css",
+        ":analytics_bundle",
         ":build_info",
         ":deps_bundle",
         ":licenses",
@@ -160,9 +185,11 @@ copy_to_directory(
         "//verifier:tinygo_wasm_exec",
         "//verifier:verifier_tinygo",
     ],
-    # tsc's own deps.js, with its bare imports, gives way to the bundle.
+    # tsc's own deps.js and analytics_client.js, with their bare imports,
+    # give way to the bundles.
     exclude_srcs_patterns = [
         "**/*.d.ts",
+        "**/js/analytics_client.js",
         "**/js/deps.js",
     ],
     replace_prefixes = {
@@ -207,6 +234,25 @@ js_test(
     ],
     entry_point = "tests/e2e/viewer.e2e.js",
     # Chrome expects a home directory it can write to.
+    env = {
+        "HOME": "/tmp",
+        "SIGNER_EXEC": "$(rootpath //verifier:go_wasm_exec)",
+        "SIGNER_WASM": "$(rootpath //tests/signer)",
+    },
+)
+
+# Usage analytics in the same way, at the deployed address:
+# tests/e2e/analytics.e2e.ts. Requests to PostHog are answered by the harness.
+js_test(
+    name = "analytics_e2e_test",
+    size = "medium",
+    data = NODE_RUNTIME + [
+        ":node_modules/playwright-core",
+        ":site",
+        "//tests/signer",
+        "//verifier:go_wasm_exec",
+    ],
+    entry_point = "tests/e2e/analytics.e2e.js",
     env = {
         "HOME": "/tmp",
         "SIGNER_EXEC": "$(rootpath //verifier:go_wasm_exec)",

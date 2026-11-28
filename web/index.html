@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <meta http-equiv="Content-Security-Policy"
-          content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; connect-src 'self' https://www.gstatic.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+          content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; connect-src 'self' https://www.gstatic.com https://raw.githubusercontent.com https://eu.i.posthog.com; base-uri 'none'; form-action 'none'">
     <title>PAIC log viewer</title>
     <link rel="stylesheet" href="style.css">
     <script type="module" src="js/app.js"></script>
@@ -150,6 +150,18 @@
       <p>
         An entry's signature check shows only that the endorsement was signed by the key recorded with it.
         This page has no list of endorser keys, so it does not check whether that key is trusted.
+      </p>
+      <p>
+        This page counts visits with
+        <a href="https://posthog.com/" rel="noopener noreferrer" target="_blank">PostHog</a>
+        in the EU, without cookies. It records page loads, which log was checked and how the checks ended, any
+        simulated failure, and when an entry is opened or a proof downloaded. Searches, filters and which entry you
+        open are never sent. Counting is off when Do Not Track or Global Privacy Control is set, or if you untick this
+        box:
+        <label class="check inline">
+          <input id="counting" type="checkbox">
+          Count my visits
+        </label>
       </p>
       <details id="debug">
         <summary>Debug: simulate a failure</summary>

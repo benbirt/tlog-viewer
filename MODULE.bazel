@@ -58,6 +58,7 @@ npm.npm_translate_lock(
         "@noble/curves",
         "@noble/hashes",
         "jose",
+        "posthog-js",
     ]
 ]
 
