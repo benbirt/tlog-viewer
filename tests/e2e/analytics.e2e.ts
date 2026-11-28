@@ -184,39 +184,3 @@ for (const [what, browser, site, script] of [
     }
   });
 }
-
-test("not counted: turned off in the footer, at once and on later visits", async () => {
-  const v = await open(visitor, PRODUCTION);
-  try {
-    await v.goto();
-    await sent(v, "log_checked");
-    assert.equal(await v.page.isChecked("#counting"), true);
-    await v.page.uncheck("#counting");
-    const before = v.events.length;
-    await v.page.locator("#rows .row a").first().click();
-    await v.drawer(true);
-    await quiet(v);
-    assert.equal(v.events.length, before);
-    await v.page.click("#detail .detail-head button");
-    await v.drawer(false);
-    // The address follows a moment after the drawer closes.
-    await v.page.waitForFunction(() => !location.hash.includes("entry="));
-    assert.deepEqual(await v.page.evaluate(() => ({ ...localStorage })), { "tlog-viewer.analytics": "off" });
-
-    v.fetched.length = 0;
-    await v.page.reload();
-    await v.settled();
-    await quiet(v);
-    assert.equal(v.events.length, before);
-    assert.ok(!v.fetched.includes(BUNDLE));
-    assert.equal(await v.page.isChecked("#counting"), false);
-
-    // Turning counting back on removes the opt-out key rather than storing a new value.
-    await v.page.check("#counting");
-    assert.deepEqual(await v.page.evaluate(() => Object.keys(localStorage)), []);
-    await v.page.evaluate(() => document.querySelector<HTMLButtonElement>("#refresh")!.click());
-    await sent(v, "log_checked", 2);
-  } finally {
-    await v.close();
-  }
-});

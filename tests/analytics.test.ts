@@ -15,7 +15,6 @@ const visitor: Environment = {
   webdriver: false,
   doNotTrack: null,
   globalPrivacyControl: undefined,
-  optedOut: false,
 };
 
 test("only an ordinary visit to the deployed site is counted", () => {
@@ -30,7 +29,6 @@ test("only an ordinary visit to the deployed site is counted", () => {
     { webdriver: true },
     { doNotTrack: "1" },
     { globalPrivacyControl: true },
-    { optedOut: true },
   ]) {
     assert.equal(mayCount({ ...visitor, ...change }), false, JSON.stringify(change));
   }

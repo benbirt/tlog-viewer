@@ -53,18 +53,12 @@ export interface Environment {
   doNotTrack: string | null | undefined;
   /** navigator.globalPrivacyControl; true opts out. */
   globalPrivacyControl: boolean | undefined;
-  /** The visitor turned counting off in the footer. */
-  optedOut: boolean;
 }
 
 /** Whether this visit may be counted. */
 export function mayCount(env: Environment): boolean {
   return (
-    env.hostname === PRODUCTION_HOST &&
-    !env.webdriver &&
-    env.doNotTrack !== "1" &&
-    env.globalPrivacyControl !== true &&
-    !env.optedOut
+    env.hostname === PRODUCTION_HOST && !env.webdriver && env.doNotTrack !== "1" && env.globalPrivacyControl !== true
   );
 }
 

@@ -86,7 +86,7 @@ through Bazel (see `MODULE.bazel`), and Go modules in `go.mod`.
   responsive as the log grows.
 - `web/js/app.ts` — the UI.
 - `web/js/analytics.ts`, `analytics_events.ts`, `analytics_client.ts` — usage
-  analytics: the footer setting, queueing and lazy loading, the event
+  analytics: queueing and lazy loading, the event
   definitions and counting rules, and the PostHog wrapper.
 - `tests/e2e/` — the built site driven in a real browser (Playwright, with the
   Chrome already on the machine; set `CHROME_BIN` if it is not found). The logs
@@ -190,14 +190,11 @@ fragment holds the view, search text, filters and which entry is open are never
 sent.
 
 A visit is counted only when the hostname is `tlog.benbirt.io`, the browser is
-not automated (`navigator.webdriver`), Do Not Track is not `"1"`, Global
-Privacy Control is not on, and the visitor has not unticked the checkbox in the
-footer (`mayCount` in `web/js/analytics_events.ts`). Local development, tests
-and forks are not counted. Visits that are not counted never download
-`js/analytics_client.js`. Events sent before it loads are queued, and if it
-cannot load (an ad blocker, say) nothing is counted. Turning counting off
-stores `tlog-viewer.analytics = "off"` in `localStorage`, which is the only
-thing the page stores; turning it back on removes it.
+not automated (`navigator.webdriver`), Do Not Track is not `"1"` and Global
+Privacy Control is not on (`mayCount` in `web/js/analytics_events.ts`). Local
+development, tests and forks are not counted. Visits that are not counted never
+download `js/analytics_client.js`. Events sent before it loads are queued, and
+if it cannot load (an ad blocker, say) nothing is counted.
 
 Events go to a PostHog project shared with other sites of the same owner and
 are told apart by host. The project token in `web/js/analytics_client.ts` is

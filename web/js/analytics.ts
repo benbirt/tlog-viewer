@@ -6,29 +6,12 @@ import { type AnalyticsEvent, mayCount } from "./analytics_events.js";
 
 type Client = typeof import("./analytics_client.js");
 
-/** localStorage key holding an opt-out ("off"); absent when counting is on. */
-const SETTING = "tlog-viewer.analytics";
-
-function readSetting(): boolean {
-  try {
-    return localStorage.getItem(SETTING) !== "off";
-  } catch {
-    return true; // Storage unavailable, so no opt-out could have been saved.
-  }
-}
-
-let counting = readSetting();
-
-/** The footer preference: on unless the visitor turned it off. */
-export const countingOn = (): boolean => counting;
-
 function allowed(): boolean {
   return mayCount({
     hostname: location.hostname,
     webdriver: navigator.webdriver,
     doNotTrack: navigator.doNotTrack,
     globalPrivacyControl: (navigator as { globalPrivacyControl?: boolean }).globalPrivacyControl,
-    optedOut: !counting,
   });
 }
 
@@ -54,18 +37,6 @@ export function countEvent(event: AnalyticsEvent): void {
   else {
     queue.push(event);
     load();
-  }
-}
-
-/** Turns counting on or off, saving an opt-out in localStorage. */
-export function setCounting(on: boolean): void {
-  counting = on;
-  if (!on) queue.length = 0;
-  try {
-    if (on) localStorage.removeItem(SETTING);
-    else localStorage.setItem(SETTING, "off");
-  } catch {
-    // Nowhere to remember it: the choice lasts for this visit.
   }
 }
 

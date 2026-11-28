@@ -1,7 +1,7 @@
 // The viewer UI. All data from the log is rendered as text nodes; nothing
 // fetched is ever interpreted as markup.
 
-import { countEvent, countingOn, setCounting } from "./analytics.js";
+import { countEvent } from "./analytics.js";
 import { stepOutcome } from "./analytics_events.js";
 import { b64Encode, type Bytes, bytesEqual, hex } from "./bytes.js";
 import { claimDocumentUrl, claimTitle } from "./claims.js";
@@ -1441,9 +1441,6 @@ function init(): void {
   $("page-next").addEventListener("click", () => goToPage(ui.page + 1));
   $("page-last").addEventListener("click", () => goToPage(Infinity));
   $("refresh").addEventListener("click", () => void load(ui.origin));
-  const counting = $<HTMLInputElement>("counting");
-  counting.checked = countingOn();
-  counting.addEventListener("input", () => setCounting(counting.checked));
 
   const keys = $<HTMLDetailsElement>("keys");
   keys.addEventListener("toggle", () => {
