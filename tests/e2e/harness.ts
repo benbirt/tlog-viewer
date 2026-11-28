@@ -5,6 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { delimiter, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright-core";
 import type { Bytes } from "../../web/js/bytes.js";
 import type { TestLog, World } from "./testlog.js";
@@ -39,14 +40,29 @@ function chromePath(): string {
   return found;
 }
 
-export const launch = (): Promise<Browser> =>
+export const launch = (args: string[] = []): Promise<Browser> =>
   chromium.launch({
     executablePath: chromePath(),
-    args: ["--no-sandbox", "--disable-gpu"],
+    args: ["--no-sandbox", "--disable-gpu", ...args],
     // Playwright hides scrollbars by default. A desktop browser shows them,
     // and they take up room, which is where layout bugs hide.
     ignoreDefaultArgs: ["--hide-scrollbars"],
   });
+
+/** An event the page sent to PostHog. */
+export interface SentEvent {
+  event: string;
+  properties: Record<string, unknown>;
+}
+
+/** The events in one request to PostHog, whichever encoding its SDK chose. */
+function decodeEvents(body: Buffer | null): SentEvent[] {
+  if (!body) return [];
+  let text = body[0] === 0x1f && body[1] === 0x8b ? gunzipSync(body).toString("utf8") : body.toString("utf8");
+  if (text.startsWith("data=")) text = Buffer.from(decodeURIComponent(text.slice(5)), "base64").toString("utf8");
+  const parsed = JSON.parse(text) as SentEvent | SentEvent[] | { batch: SentEvent[] };
+  return Array.isArray(parsed) ? parsed : "batch" in parsed ? parsed.batch : [parsed];
+}
 
 export interface StepState {
   state: string;
@@ -63,31 +79,40 @@ export class Viewer {
   readonly documents = new Map<string, string>();
   /** Errors the page raised or logged, for explaining a failed test. */
   readonly errors: string[] = [];
+  /** Events the page sent to PostHog; the harness answers those requests itself. */
+  readonly events: SentEvent[] = [];
+  /** Paths of the site the page has asked for. */
+  readonly fetched: string[] = [];
 
   private constructor(
     readonly context: BrowserContext,
     readonly page: Page,
     private readonly world: World,
+    /** Where the page believes it is served from. */
+    private readonly site: string,
   ) {}
 
   static async open(
     browser: Browser,
     world: World,
-    options: { width?: number; height?: number } = {},
+    options: { width?: number; height?: number; site?: string; userAgent?: string } = {},
   ): Promise<Viewer> {
     const context = await browser.newContext({
       viewport: { width: options.width ?? 1280, height: options.height ?? 900 },
+      ...(options.userAgent ? { userAgent: options.userAgent } : {}),
     });
     const page = await context.newPage();
-    const v = new Viewer(context, page, world);
+    const site = options.site ?? SITE;
+    const v = new Viewer(context, page, world, site);
     page.on("pageerror", (e) => v.errors.push(e.message));
     page.on("console", (m) => {
       if (m.type() === "error") v.errors.push(m.text());
     });
     await context.route("**/*", (route) => {
       const url = new URL(route.request().url());
-      if (url.origin + "/" === SITE) {
+      if (url.origin + "/" === site) {
         const path = url.pathname === "/" ? "/index.html" : url.pathname;
+        v.fetched.push(path);
         if (path === "/js/policy_data.js") {
           const source = { repo: "https://example.com/policy", commit: "0".repeat(40), target: "//test:policy" };
           return route.fulfill({
@@ -103,6 +128,14 @@ export class Viewer {
         });
       }
       const cors = { "access-control-allow-origin": "*" };
+      if (url.hostname === "eu.i.posthog.com") {
+        v.events.push(...decodeEvents(route.request().postDataBuffer()));
+        return route.fulfill({
+          headers: { ...cors, "access-control-allow-headers": "*" },
+          contentType: "application/json",
+          body: '{"status":1}',
+        });
+      }
       if (url.hostname === "www.gstatic.com") {
         for (const [origin, files] of v.served) {
           const prefix = `/${origin}/`;
@@ -147,7 +180,7 @@ export class Viewer {
 
   /** Opens the viewer at a fragment such as "#log=…" and waits for it to finish loading the log. */
   async goto(fragment = ""): Promise<void> {
-    await this.page.goto(SITE + fragment);
+    await this.page.goto(this.site + fragment);
     await this.settled();
   }
 

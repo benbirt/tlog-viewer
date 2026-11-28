@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@noble/curves": "2.4.0",
-    "jose": "6.2.18"
+    "jose": "6.2.18",
+    "posthog-js": "1.453.2"
   }
 }

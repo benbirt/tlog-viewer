@@ -1,6 +1,8 @@
 // The viewer UI. All data from the log is rendered as text nodes; nothing
 // fetched is ever interpreted as markup.
 
+import { countEvent } from "./analytics.js";
+import { stepOutcome } from "./analytics_events.js";
 import { b64Encode, type Bytes, bytesEqual, hex } from "./bytes.js";
 import { claimDocumentUrl, claimTitle } from "./claims.js";
 import { logBaseUrl } from "./config.js";
@@ -325,6 +327,8 @@ async function load(origin: string, attempt = 0): Promise<void> {
   state?.workers.terminate();
   const abort = new AbortController();
   const fault = faultById(ui.fault);
+  // Counted when a simulation is turned on, not each time a load runs under it.
+  if (fault && state?.fault !== fault.id) countEvent({ name: "fault_simulated", fault: fault.id, log: origin });
   const base = logBaseUrl(origin);
   const s: LogState = {
     origin,
@@ -453,6 +457,21 @@ async function load(origin: string, attempt = 0): Promise<void> {
     renderRows(); // rows still waiting for their entries now say so
     for (const id of STEPS) {
       if ($(id).dataset.state === "busy") setStep(id, "fail", "Failed.");
+    }
+  } finally {
+    // Record how the load ended, unless a newer load has superseded it.
+    if (live()) {
+      const outcome = (id: StepId) => stepOutcome($(id).dataset.state);
+      countEvent({
+        name: "log_checked",
+        log: origin,
+        entries: s.size,
+        log_signature: outcome("step-log"),
+        witness_quorum: outcome("step-quorum"),
+        merkle_root: outcome("step-root"),
+        entry_checks: outcome("step-entries"),
+        simulated_fault: s.fault,
+      });
     }
   }
 }
@@ -1151,7 +1170,16 @@ function openDetailFromRoute(): void {
   const e = s.entries[entry];
   $("detail-body").replaceChildren(...(e ? detailSections(s, e) : [h("p", { class: "muted" }, "Loading…")]));
   if (!dialog.open) dialog.showModal();
+  // Count once per opening, not again as the entry arrives or across a reload.
+  const opened = `${s.origin}#${entry}`;
+  if (opened !== countedEntry) {
+    countedEntry = opened;
+    countEvent({ name: "entry_opened", log: s.origin });
+  }
 }
+
+/** The entry already counted as open, cleared when the reader closes the drawer. */
+let countedEntry: string | null = null;
 
 /** A place for a claim's title, filled in if and when its document has been read. */
 function claimHeading(type: string): HTMLElement {
@@ -1173,6 +1201,7 @@ function proofControl(s: LogState, e: Entry): Child {
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
     const a = h("a", { href: url, download: `${s.origin.replaceAll("/", "_")}-${e.index}.tlog-proof` });
     a.click();
+    countEvent({ name: "proof_downloaded", log: s.origin });
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   });
   return h(
@@ -1446,6 +1475,7 @@ function init(): void {
       closingForReload = false;
       return;
     }
+    countedEntry = null;
     if (ui.entry !== null) navigate({ entry: null }, "push");
   });
   dialog.addEventListener("click", (ev) => {
