@@ -99,6 +99,7 @@ through Bazel (see `MODULE.bazel`), and Go modules in `go.mod`.
 - `tests/testdata/` — a real checkpoint, tiles and entries captured from
   `paic.google.com/log/0`, with the policy as it stood then, so the tests keep
   passing when the pinned policy changes.
+- `posthog/` — the PostHog usage dashboard as OpenTofu.
 
 Beyond the table of entries:
 
@@ -200,6 +201,54 @@ Events go to a PostHog project shared with other sites of the same owner and
 are told apart by host. The project token in `web/js/analytics_client.ts` is
 public and can only send events.
 
+### Dashboard
+
+`posthog/` manages the "tlog-viewer usage" dashboard in PostHog's EU project
+`306168` as OpenTofu. Any change made in PostHog's UI is put back by the next
+apply.
+
+    bazel build //posthog                    # validate config and insights
+    bazel run //posthog:insights.check       # check queries against PostHog
+    posthog/run.sh plan|apply|check-queries  # run with keys from KDE Wallet
+    bazel run @tf_providers//:pin            # update .terraform.lock.hcl
+
+The shared dashboard code comes from
+[benbirt/posthog](https://github.com/benbirt/posthog), pinned by commit as
+`@posthog` in `MODULE.bazel`. `@benbirt/posthog-dashboard` (linked from
+`@posthog` in `BUILD.bazel`) provides the `trend` and `funnel` query builders.
+`posthog/insights.ts` types them against `web/js/analytics_events.ts`, so a
+chart can only use an event the site sends and a property that event or
+PostHog's SDK provides. Every query filters `$host` to `tlog.benbirt.io`.
+Insights about `log_checked` leave out loads made under a simulated failure.
+
+`posthog_insights` (from `@posthog`) writes `posthog/insights.ts` as
+`insights.json` (`//posthog:insights`). It also defines
+`//posthog:insights.check`, which runs each query through PostHog's query API
+because `tofu plan` does not check queries; it needs `POSTHOG_API_KEY`.
+`posthog/dashboard.tf` sets the dashboard's name and description and calls
+`git::https://github.com/benbirt/posthog.git//dashboard`. `rules_tofu` supplies
+that module from `@posthog`, so `tofu init` fetches nothing from git.
+
+The PostHog provider version is pinned in `posthog/main.tf` and
+`posthog/.terraform.lock.hcl` so Dependabot can update it. Rewrite the lock
+after editing `posthog/main.tf` by hand.
+
+State lives in Cloudflare R2 in `benbirt.io`'s bucket (`benbirt-io-tofu-state`)
+under `tlog-viewer/posthog/terraform.tfstate`. The S3 access key ID is the
+Cloudflare token's ID (set as `r2_access_key_id` in the workflow and in
+`posthog/run.sh`), and the secret is the token's SHA-256. `posthog/run.sh`
+reads `POSTHOG_API_KEY` and `CLOUDFLARE_API_TOKEN` from KDE Wallet
+(`secret-tool lookup service posthog project 306168` and
+`secret-tool lookup service cloudflare token benbirt-io-tofu`).
+
+`.github/workflows/posthog.yaml` calls `tofu.yml` in
+[benbirt/github-infra](https://github.com/benbirt/github-infra). It runs on
+changes to `posthog/`, `web/js/analytics_events.ts`, `MODULE.bazel`,
+`MODULE.bazel.lock` or itself. It checks the queries first, then plans pull
+requests or applies pushes to `main`. A daily run at 07:09 UTC checks for drift
+and tracks it on a `drift` issue, which is why the workflow needs
+`issues: write`.
+
 ## Checking the deployed site
 
 The page asks to be trusted as a verifier, so it says what it is: the footer
@@ -220,14 +269,14 @@ particular visitor; only checking the files you were served does that.
 Everything that can go stale is updated by pull requests that merge themselves
 once CI passes:
 
-| What                                          | Updated by                                         | When   |
-| --------------------------------------------- | -------------------------------------------------- | ------ |
-| google-tlog-witness commit (the trust policy) | `scheduled-bazel-updates.yaml`                     | daily  |
-| `.bazelversion`                               | `scheduled-bazel-updates.yaml`                     | daily  |
-| Bazel modules (`bazel_dep` versions)          | `scheduled-bazel-updates.yaml`                     | daily  |
-| Node, within its major version                | `scheduled-bazel-updates.yaml`                     | daily  |
-| rules_tinygo commit                           | `scheduled-bazel-updates.yaml`                     | daily  |
-| npm packages, Go modules, GitHub Actions      | Dependabot, merged by `dependabot-auto-merge.yaml` | weekly |
+| What                                                        | Updated by                                         | When   |
+| ----------------------------------------------------------- | -------------------------------------------------- | ------ |
+| google-tlog-witness commit (the trust policy)               | `scheduled-bazel-updates.yaml`                     | daily  |
+| `.bazelversion`                                             | `scheduled-bazel-updates.yaml`                     | daily  |
+| Bazel modules (`bazel_dep` versions)                        | `scheduled-bazel-updates.yaml`                     | daily  |
+| Node, within its major version                              | `scheduled-bazel-updates.yaml`                     | daily  |
+| rules_tinygo commit                                         | `scheduled-bazel-updates.yaml`                     | daily  |
+| npm packages, Go modules, OpenTofu provider, GitHub Actions | Dependabot, merged by `dependabot-auto-merge.yaml` | weekly |
 
 Both workflows run centrally from
 [benbirt/github-infra](https://github.com/benbirt/github-infra) using its own
@@ -247,6 +296,12 @@ every push to `main`, which includes those merges.
   no required approvals, or the bots' pull requests will wait for one) and
   requires the status check `test`. Auto-merge needs at least one requirement
   to wait for; without the required check it merges at once, untested.
+- Secrets (set for Actions and again for Dependabot, so provider updates are
+  planned too): `POSTHOG_API_KEY` is a personal API key limited to project
+  `306168`, with write access to dashboards and insights and read access to
+  queries. `CLOUDFLARE_API_TOKEN` is the account-owned `benbirt-io-tofu` token
+  (described in benbirt/benbirt.io's README), used here only for the state
+  bucket.
 
 Note what the first row of the table means: whatever google-tlog-witness
 publishes on `main` becomes the deployed viewer's trust policy within a day,

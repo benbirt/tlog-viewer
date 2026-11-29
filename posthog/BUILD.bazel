@@ -1,0 +1,39 @@
+load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
+load("@posthog//dashboard:defs.bzl", "posthog_insights")
+load("@rules_tofu//tf:defs.bzl", "tf_deploy")
+
+# The dashboard's insights, typed against the page's events (insights.ts).
+ts_project(
+    name = "lib",
+    srcs = ["insights.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig_node",
+    deps = [
+        "//:node_modules/@benbirt/posthog-dashboard",
+        "//:node_modules/@types/node",
+        "//:web",
+    ],
+)
+
+# Writes insights.json for dashboard.tf and defines :insights.check, which
+# runs each query through PostHog's query API (needs POSTHOG_API_KEY).
+posthog_insights(
+    name = "insights",
+    data = ["//:package_json"],
+    lib = ":lib",
+    project = "306168",
+)
+
+# PostHog's dashboard. `bazel build //posthog` validates it; posthog/run.sh
+# plans or applies locally with keys from KDE Wallet, and
+# .github/workflows/posthog.yaml does so in CI.
+tf_deploy(
+    name = "posthog",
+    srcs = [
+        "dashboard.tf",
+        "main.tf",
+    ],
+    data = [":insights"],
+    providers = ["@tf_providers//posthog/posthog"],
+    deps = ["@posthog//dashboard"],
+)

@@ -31,6 +31,14 @@ updates:
       go:
         patterns: ["*"]
 
+  # posthog/main.tf and posthog/.terraform.lock.hcl: the PostHog provider,
+  # which rules_tofu reads (tf_providers.from_lock in MODULE.bazel). Uses
+  # "opentofu", not "terraform", which cannot read an OpenTofu lock.
+  - package-ecosystem: opentofu
+    directory: /posthog
+    schedule:
+      interval: weekly
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

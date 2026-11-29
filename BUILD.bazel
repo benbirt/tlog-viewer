@@ -1,11 +1,26 @@
 load("@aspect_rules_esbuild//esbuild:defs.bzl", "esbuild")
-load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_run_binary", "js_test")
+load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_library", "js_run_binary", "js_test")
+load("@aspect_rules_js//npm:defs.bzl", "npm_link_package")
 load("@aspect_rules_ts//ts:defs.bzl", "ts_config", "ts_project")
 load("@bazel_lib//lib:copy_file.bzl", "copy_file")
 load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
 load("@npm//:defs.bzl", "npm_link_all_packages")
 
 npm_link_all_packages(name = "node_modules")
+
+# Query builders for posthog/insights.ts, from benbirt/posthog.
+npm_link_package(
+    name = "node_modules/@benbirt/posthog-dashboard",
+    src = "@posthog//dashboard:pkg",
+    visibility = ["//posthog:__pkg__"],
+)
+
+# Marks the compiled insights in posthog/ as ES modules for Node.
+js_library(
+    name = "package_json",
+    srcs = ["package.json"],
+    visibility = ["//posthog:__pkg__"],
+)
 
 # Browser code.
 ts_config(
@@ -17,7 +32,10 @@ ts_config(
 ts_config(
     name = "tsconfig_node",
     src = "tsconfig.node.json",
-    visibility = ["//tools:__pkg__"],
+    visibility = [
+        "//posthog:__pkg__",
+        "//tools:__pkg__",
+    ],
     deps = [":tsconfig"],
 )
 
@@ -28,7 +46,10 @@ ts_project(
     srcs = glob(["web/js/*.ts"]),
     declaration = True,
     tsconfig = ":tsconfig",
-    visibility = ["//tools:__pkg__"],
+    visibility = [
+        "//posthog:__pkg__",
+        "//tools:__pkg__",
+    ],
     deps = [
         ":node_modules/@noble/curves",
         ":node_modules/jose",
