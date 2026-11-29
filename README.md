@@ -222,37 +222,31 @@ once CI passes:
 
 | What                                          | Updated by                                         | When   |
 | --------------------------------------------- | -------------------------------------------------- | ------ |
-| google-tlog-witness commit (the trust policy) | `bazel-updates.yaml`                               | daily  |
-| `.bazelversion`                               | `bazel-updates.yaml`                               | daily  |
-| Bazel modules (`bazel_dep` versions)          | `bazel-updates.yaml`                               | daily  |
-| Node, within its major version                | `bazel-updates.yaml`                               | daily  |
-| rules_tinygo commit                           | `bazel-updates.yaml`                               | daily  |
+| google-tlog-witness commit (the trust policy) | `scheduled-bazel-updates.yaml`                     | daily  |
+| `.bazelversion`                               | `scheduled-bazel-updates.yaml`                     | daily  |
+| Bazel modules (`bazel_dep` versions)          | `scheduled-bazel-updates.yaml`                     | daily  |
+| Node, within its major version                | `scheduled-bazel-updates.yaml`                     | daily  |
+| rules_tinygo commit                           | `scheduled-bazel-updates.yaml`                     | daily  |
 | npm packages, Go modules, GitHub Actions      | Dependabot, merged by `dependabot-auto-merge.yaml` | weekly |
 
-`bazel-updates.yaml` calls the shared workflow in
-[benbirt/github-infra](https://github.com/benbirt/github-infra), which holds the
-logic. `pages.yaml` deploys on every push to `main`, which includes those
-merges.
-
-The update workflows act with a personal token, the `AUTOMATION_TOKEN` secret,
-because pushes and merges made with the built-in workflow token trigger no
-other workflows: CI would not run on the pull requests, and the merges would
-not be deployed.
+Both workflows run centrally from
+[benbirt/github-infra](https://github.com/benbirt/github-infra) using its own
+`AUTOMATION_TOKEN`, so this repository holds neither workflow nor that secret.
+`scheduled-bazel-updates.yaml` runs `bazel-updates.yml` with this repository's
+entry in `repos.jsonnet`, opening each update on its own `bazel-updates/<kind>`
+branch with auto-merge on. `dependabot-auto-merge.yaml` runs hourly and turns
+on squash auto-merge for open Dependabot pull requests. `pages.yaml` deploys on
+every push to `main`, which includes those merges.
 
 ### Repository settings this relies on
 
 - Pages: source "GitHub Actions", custom domain `tlog.benbirt.io` (its DNS
   record is in benbirt/benbirt.io), HTTPS enforced.
 - General: "Allow auto-merge" on.
-- A fine-grained personal access token for this repository with read and
-  write access to Contents and Pull requests, saved as `AUTOMATION_TOKEN`
-  under both Actions secrets and Dependabot secrets. It expires; when it
-  does, the update workflows fail until it is replaced.
 - A ruleset or branch protection on `main` that requires a pull request (with
   no required approvals, or the bots' pull requests will wait for one) and
   requires the status check `test`. Auto-merge needs at least one requirement
-  to wait for; without the required check the update workflows fail rather
-  than merge untested changes.
+  to wait for; without the required check it merges at once, untested.
 
 Note what the first row of the table means: whatever google-tlog-witness
 publishes on `main` becomes the deployed viewer's trust policy within a day,
