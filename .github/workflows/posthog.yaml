@@ -1,0 +1,46 @@
+name: PostHog
+
+# Keeps PostHog's usage dashboard in line with posthog/ via
+# benbirt/github-infra's tofu.yml, which handles concurrency. It checks the
+# queries against PostHog first (//posthog:insights.check). Pull requests plan
+# without locking state; pushes and manual runs on main apply. The daily 07:09
+# UTC run checks for drift: it opens or comments on a 'drift' issue and fails
+# when PostHog differs, closing the issue once it matches (which is why
+# issues: write is needed). State is in Cloudflare R2. Dependabot pull requests
+# read the same secrets from Dependabot secrets, so provider updates are
+# planned too.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "posthog/**"
+      - "web/js/analytics_events.ts"
+      - "MODULE.bazel"
+      - "MODULE.bazel.lock"
+      - ".github/workflows/posthog.yaml"
+  pull_request:
+    paths:
+      - "posthog/**"
+      - "web/js/analytics_events.ts"
+      - "MODULE.bazel"
+      - "MODULE.bazel.lock"
+      - ".github/workflows/posthog.yaml"
+  schedule:
+    - cron: "9 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  posthog:
+    uses: benbirt/github-infra/.github/workflows/tofu.yml@907d901377bc100ddd3e822b6ebdd2d1e8423acb # v2.0.0
+    with:
+      target: //posthog:posthog
+      check: //posthog:insights.check
+      r2_access_key_id: 8fb4888645df6514203e014c5739184a
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
