@@ -1,10 +1,11 @@
 # Weekly version updates, one pull request per ecosystem.
-# dependabot-auto-merge.yaml merges them once CI passes.
+# dependabot-auto-merge.yaml in benbirt/github-infra turns on auto-merge for
+# them; they merge once CI passes.
 #
 # Not covered here: the google-tlog-witness commit, .bazelversion, the Bazel
 # modules (Dependabot cannot evaluate a MODULE.bazel that uses rules_js), the
-# Node version and the rules_tinygo commit, all of which bazel-updates.yaml
-# advances.
+# Node version and the rules_tinygo commit, all of which
+# scheduled-bazel-updates.yaml in benbirt/github-infra advances.
 version: 2
 updates:
   # package.json and pnpm-lock.yaml: TypeScript and Node's types.
