@@ -1,31 +1,51 @@
 name: CI
 
+# Tests and deploys via benbirt/github-infra's bazel-ci action. The test job
+# runs actionlint, bazel test //..., the bazel-style format check and Starlark
+# lint, and builds //:site with --config=release; it is the check the
+# repository's ruleset requires. On pushes to main, bazel-ci also attests the
+# site's provenance and uploads the Pages artifact, which deploy publishes to
+# GitHub Pages. Deploys run one at a time and are never cancelled.
+
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
-  # Branch protection requires this job by name ("test").
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: benbirt/github-infra/.github/actions/bazel-ci@3bb253c052bc4a8b582a279b43329feeca0923fe # v2.1.0
         with:
-          persist-credentials: false
-      - uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab # 0.19.2
-        with:
-          bazelisk-cache: true
-          disk-cache: ${{ github.workflow }}
-          repository-cache: true
-      - run: bazel test //...
-      # Every git-tracked file, with the formatters and settings of
-      # benbirt/bazel-style.
-      - name: Check formatting
-        run: bazel run //tools:format.check
-      # buildifier's lint checks over every Starlark file.
-      - name: Lint Starlark
-        run: bazel run //tools:lint
+          pages_target: //:site
+          pages_flags: --config=release
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

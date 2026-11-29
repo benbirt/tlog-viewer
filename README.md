@@ -252,7 +252,7 @@ and tracks it on a `drift` issue, which is why the workflow needs
 ## Checking the deployed site
 
 The page asks to be trusted as a verifier, so it says what it is: the footer
-names the commit it was built from, and the deploy workflow publishes a signed
+names the commit it was built from, and the CI workflow publishes a signed
 statement ([build provenance](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations))
 for every file it serves. To check that a file came from this repository's
 workflow, unmodified:
@@ -284,7 +284,7 @@ Both workflows run centrally from
 `scheduled-bazel-updates.yaml` runs `bazel-updates.yml` with this repository's
 entry in `repos.jsonnet`, opening each update on its own `bazel-updates/<kind>`
 branch with auto-merge on. `dependabot-auto-merge.yaml` runs hourly and turns
-on squash auto-merge for open Dependabot pull requests. `pages.yaml` deploys on
+on squash auto-merge for open Dependabot pull requests. `ci.yaml` deploys on
 every push to `main`, which includes those merges.
 
 ### Repository settings this relies on
