@@ -233,13 +233,13 @@ The PostHog provider version is pinned in `posthog/main.tf` and
 `posthog/.terraform.lock.hcl` so Dependabot can update it. Rewrite the lock
 after editing `posthog/main.tf` by hand.
 
-State lives in Cloudflare R2 in `benbirt.io`'s bucket (`benbirt-io-tofu-state`)
-under `tlog-viewer/posthog/terraform.tfstate`. The S3 access key ID is the
+State lives in the Cloudflare R2 bucket `tlog-viewer-tofu-state`, under
+`posthog/terraform.tfstate`. The S3 access key ID is the
 Cloudflare token's ID (set as `r2_access_key_id` in the workflow and in
 `posthog/run.sh`), and the secret is the token's SHA-256. `posthog/run.sh`
 reads `POSTHOG_API_KEY` and `CLOUDFLARE_API_TOKEN` from KDE Wallet
 (`secret-tool lookup service posthog project 306168` and
-`secret-tool lookup service cloudflare token benbirt-io-tofu`).
+`secret-tool lookup service cloudflare token tlog-viewer-tofu`).
 
 `.github/workflows/posthog.yaml` calls `tofu.yml` in
 [benbirt/github-infra](https://github.com/benbirt/github-infra). It runs on
@@ -299,9 +299,8 @@ every push to `main`, which includes those merges.
 - Secrets (set for Actions and again for Dependabot, so provider updates are
   planned too): `POSTHOG_API_KEY` is a personal API key limited to project
   `306168`, with write access to dashboards and insights and read access to
-  queries. `CLOUDFLARE_API_TOKEN` is the account-owned `benbirt-io-tofu` token
-  (described in benbirt/benbirt.io's README), used here only for the state
-  bucket.
+  queries. `CLOUDFLARE_API_TOKEN` is the account-owned `tlog-viewer-tofu` token,
+  which can only read and write objects in the state bucket.
 
 Note what the first row of the table means: whatever google-tlog-witness
 publishes on `main` becomes the deployed viewer's trust policy within a day,

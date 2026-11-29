@@ -16,12 +16,12 @@ terraform {
     }
   }
 
-  # State lives in Cloudflare R2, in benbirt.io's bucket under its own key.
+  # State lives in Cloudflare R2.
   # R2 supports the conditional writes use_lockfile needs; the skip_* flags
   # turn off AWS-only checks.
   backend "s3" {
-    bucket                      = "benbirt-io-tofu-state"
-    key                         = "tlog-viewer/posthog/terraform.tfstate"
+    bucket                      = "tlog-viewer-tofu-state"
+    key                         = "posthog/terraform.tfstate"
     region                      = "auto"
     endpoints                   = { s3 = "https://5154cc96c06ec81c712d8fd51a642c9c.eu.r2.cloudflarestorage.com" }
     use_lockfile                = true

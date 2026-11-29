@@ -40,7 +40,7 @@ jobs:
     with:
       target: //posthog:posthog
       check: //posthog:insights.check
-      r2_access_key_id: 41fa45362ef015856b11f3af57d8747f
+      r2_access_key_id: 8fb4888645df6514203e014c5739184a
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
