@@ -136,9 +136,8 @@ simulation is always announced at the top of the page.
 ## The two builds of the verifier
 
 The site ships the verifier as built by TinyGo, with
-[rules_tinygo](https://github.com/ptxmac/rules_tinygo) (for now a
-[fork](https://github.com/benbirt/rules_tinygo) that builds
-hermetically), because the result is a quarter of the size of the Go compiler's.
+[rules_tinygo](https://github.com/ptxmac/rules_tinygo), because the result is a
+quarter of the size of the Go compiler's.
 TinyGo has its own runtime and its own versions of parts of the standard
 library, so the same source is also built by the Go compiler with rules_go, and
 `tests/verifier/agreement.ts` holds the first to the second: over real and
