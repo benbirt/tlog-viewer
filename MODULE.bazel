@@ -92,7 +92,7 @@ use_repo(
 bazel_dep(name = "rules_tinygo", version = "0.0.0", dev_dependency = True)
 git_override(
     module_name = "rules_tinygo",
-    commit = "e42b9dc7ad9d279af0a79e6b0fa1700cd8caba06",
+    commit = "47e8f670e058463586bf030ae17bf09fbf91a7ce",
     remote = "https://github.com/ptxmac/rules_tinygo.git",
 )
 
