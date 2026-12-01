@@ -63,18 +63,30 @@ def _wasm_notices_impl(ctx):
     out = ctx.actions.declare_file(ctx.attr.out)
     args = ctx.actions.args()
     args.add(out)
-    args.add(ctx.attr.header.replace("{tinygo}", toolchain.version))
+    args.add(toolchain.tinygo)
+    args.add(ctx.attr.header)
     for title, f in parts:
         args.add(title)
         args.add(f)
     ctx.actions.run_shell(
         outputs = [out],
         inputs = [f for _, f in parts],
+        tools = toolchain.tool_files,
         arguments = [args],
         command = """
-out="$1"; header="$2"; shift 2
+set -eu
+out="$1"; tinygo="$2"; header="$3"; shift 3
+# The TinyGo toolchain has no version field; tinygo version prints
+# "tinygo version 0.42.0 linux/amd64 (...)".
+raw=$(PATH= "$tinygo" version)
+version=$(printf '%s\\n' "$raw" | cut -d" " -f3)
+case "$version" in
+  *[!0-9A-Za-z.+-]*|"") echo "expected a version from tinygo version, got '$raw'" >&2; exit 1 ;;
+  [0-9]*.[0-9]*) ;;
+  *) echo "expected a version from tinygo version, got '$raw'" >&2; exit 1 ;;
+esac
 {
-  printf '%s\\n' "$header"
+  printf '%s\\n' "$header" | sed "s/{tinygo}/$version/g"
   while [ $# -gt 0 ]; do
     printf '\\n%s\\n%s\\n\\n' "------------------------------------------------------------------------" "$1"
     cat "$2"

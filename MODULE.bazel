@@ -88,14 +88,12 @@ use_repo(
 
 # TinyGo builds the module the site ships. Its rules are not in a registry, so
 # they are pinned by commit, advanced by scheduled-bazel-updates.yaml in
-# benbirt/github-infra. The pin follows main of a fork (benbirt/rules_tinygo),
-# which builds go_library targets with no network access; return to
-# ptxmac/rules_tinygo once it has that.
+# benbirt/github-infra.
 bazel_dep(name = "rules_tinygo", version = "0.0.0", dev_dependency = True)
 git_override(
     module_name = "rules_tinygo",
-    commit = "efb5926c2deeceaece5fbd23fe69a05b2435514e",
-    remote = "https://github.com/benbirt/rules_tinygo.git",
+    commit = "e42b9dc7ad9d279af0a79e6b0fa1700cd8caba06",
+    remote = "https://github.com/ptxmac/rules_tinygo.git",
 )
 
 # OpenTofu for the PostHog usage dashboard (posthog/).
