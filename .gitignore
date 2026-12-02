@@ -1,2 +1,3 @@
 /bazel-*
 /_site
+.bazelrc.user

@@ -1,4 +1,5 @@
 load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
+load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("@bazel_style//:defs.bzl", "style")
 
 # The Node tools that build and serve the site (run from the root package)
@@ -20,3 +21,11 @@ ts_project(
 # //tools:lint lints the Starlark. Exclude a file with the rules-lint-ignored
 # attribute in .gitattributes.
 style()
+
+# Bazel cannot import a bazelrc from another module, so tools/shared.bazelrc
+# holds a copy from benbirt/bazel-style for .bazelrc to import. Refresh it with
+# bazel run //tools:bazelrc; //tools:bazelrc_test fails while the copy is stale.
+write_source_files(
+    name = "bazelrc",
+    files = {"shared.bazelrc": "@bazel_style//bazelrc:shared.bazelrc"},
+)
