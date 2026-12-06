@@ -240,7 +240,7 @@ reads `POSTHOG_API_KEY` and `CLOUDFLARE_API_TOKEN` from KDE Wallet
 (`secret-tool lookup service posthog project 306168` and
 `secret-tool lookup service cloudflare token tlog-viewer-tofu`).
 
-`.github/workflows/posthog.yaml` calls `tofu.yml` in
+`.github/workflows/posthog.yml` calls `tofu.yml` in
 [benbirt/github-infra](https://github.com/benbirt/github-infra). It runs on
 changes to `posthog/`, `web/js/analytics_events.ts`, `MODULE.bazel`,
 `MODULE.bazel.lock` or itself. It checks the queries first, then plans pull
@@ -268,22 +268,22 @@ particular visitor; only checking the files you were served does that.
 Everything that can go stale is updated by pull requests that merge themselves
 once CI passes:
 
-| What                                                        | Updated by                                         | When   |
-| ----------------------------------------------------------- | -------------------------------------------------- | ------ |
-| google-tlog-witness commit (the trust policy)               | `scheduled-bazel-updates.yaml`                     | daily  |
-| `.bazelversion`                                             | `scheduled-bazel-updates.yaml`                     | daily  |
-| Bazel modules (`bazel_dep` versions)                        | `scheduled-bazel-updates.yaml`                     | daily  |
-| Node, within its major version                              | `scheduled-bazel-updates.yaml`                     | daily  |
-| rules_tinygo commit                                         | `scheduled-bazel-updates.yaml`                     | daily  |
-| npm packages, Go modules, OpenTofu provider, GitHub Actions | Dependabot, merged by `dependabot-auto-merge.yaml` | weekly |
+| What                                                        | Updated by                                        | When   |
+| ----------------------------------------------------------- | ------------------------------------------------- | ------ |
+| google-tlog-witness commit (the trust policy)               | `scheduled-bazel-updates.yml`                     | daily  |
+| `.bazelversion`                                             | `scheduled-bazel-updates.yml`                     | daily  |
+| Bazel modules (`bazel_dep` versions)                        | `scheduled-bazel-updates.yml`                     | daily  |
+| Node, within its major version                              | `scheduled-bazel-updates.yml`                     | daily  |
+| rules_tinygo commit                                         | `scheduled-bazel-updates.yml`                     | daily  |
+| npm packages, Go modules, OpenTofu provider, GitHub Actions | Dependabot, merged by `dependabot-auto-merge.yml` | weekly |
 
 Both workflows run centrally from
 [benbirt/github-infra](https://github.com/benbirt/github-infra) using its own
 `AUTOMATION_TOKEN`, so this repository holds neither workflow nor that secret.
-`scheduled-bazel-updates.yaml` runs `bazel-updates.yml` with this repository's
+`scheduled-bazel-updates.yml` runs `bazel-updates.yml` with this repository's
 entry in `repos.jsonnet`, opening each update on its own `bazel-updates/<kind>`
-branch with auto-merge on. `dependabot-auto-merge.yaml` runs hourly and turns
-on squash auto-merge for open Dependabot pull requests. `ci.yaml` deploys on
+branch with auto-merge on. `dependabot-auto-merge.yml` runs hourly and turns
+on squash auto-merge for open Dependabot pull requests. `ci.yml` deploys on
 every push to `main`, which includes those merges.
 
 ### Repository settings this relies on

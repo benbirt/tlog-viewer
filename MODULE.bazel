@@ -23,7 +23,7 @@ git_override(
 
 # The tlog-policy (log keys, witness keys and quorum) baked into the viewer is
 # built from this repository. It is not in a registry, so it is pinned by
-# commit, advanced by scheduled-bazel-updates.yaml in benbirt/github-infra.
+# commit, advanced by scheduled-bazel-updates.yml in benbirt/github-infra.
 bazel_dep(name = "google-tlog-witness", version = "0.0.1", repo_name = "google_tlog_witness")
 git_override(
     module_name = "google-tlog-witness",
@@ -88,7 +88,7 @@ use_repo(
 )
 
 # TinyGo builds the module the site ships. Its rules are not in a registry, so
-# they are pinned by commit, advanced by scheduled-bazel-updates.yaml in
+# they are pinned by commit, advanced by scheduled-bazel-updates.yml in
 # benbirt/github-infra.
 bazel_dep(name = "rules_tinygo", version = "0.0.0", dev_dependency = True)
 git_override(

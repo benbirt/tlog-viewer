@@ -1,6 +1,6 @@
 # PostHog dashboard for tlog.benbirt.io (see README.md, "Usage analytics").
 # Changes made in PostHog's UI are put back by the next apply. CI plans on
-# pull requests and applies on pushes to main (.github/workflows/posthog.yaml).
+# pull requests and applies on pushes to main (.github/workflows/posthog.yml).
 #
 # Credentials come from the environment:
 #   POSTHOG_API_KEY       personal API key limited to project 306168
