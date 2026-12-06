@@ -268,8 +268,8 @@ particular visitor; only checking the files you were served does that.
 Everything that can go stale is updated by pull requests that merge themselves
 once CI passes:
 
-| What                                                        | Updated by                                         | When   |
-| ----------------------------------------------------------- | -------------------------------------------------- | ------ |
+| What                                                        | Updated by                                        | When   |
+| ----------------------------------------------------------- | ------------------------------------------------- | ------ |
 | google-tlog-witness commit (the trust policy)               | `scheduled-bazel-updates.yml`                     | daily  |
 | `.bazelversion`                                             | `scheduled-bazel-updates.yml`                     | daily  |
 | Bazel modules (`bazel_dep` versions)                        | `scheduled-bazel-updates.yml`                     | daily  |
