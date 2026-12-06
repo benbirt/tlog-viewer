@@ -18,14 +18,14 @@ on:
       - "web/js/analytics_events.ts"
       - "MODULE.bazel"
       - "MODULE.bazel.lock"
-      - ".github/workflows/posthog.yaml"
+      - ".github/workflows/posthog.yml"
   pull_request:
     paths:
       - "posthog/**"
       - "web/js/analytics_events.ts"
       - "MODULE.bazel"
       - "MODULE.bazel.lock"
-      - ".github/workflows/posthog.yaml"
+      - ".github/workflows/posthog.yml"
   schedule:
     - cron: "9 7 * * *"
   workflow_dispatch:

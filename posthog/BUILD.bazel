@@ -26,7 +26,7 @@ posthog_insights(
 
 # PostHog's dashboard. `bazel build //posthog` validates it; posthog/run.sh
 # plans or applies locally with keys from KDE Wallet, and
-# .github/workflows/posthog.yaml does so in CI.
+# .github/workflows/posthog.yml does so in CI.
 tf_deploy(
     name = "posthog",
     srcs = [
