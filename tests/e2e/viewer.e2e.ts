@@ -339,6 +339,15 @@ viewerTest("a checkpoint not witnessed for a day draws a warning", async (v, w) 
   assert.match((await v.steps()).quorum.text, /Witnessed 2 days ago\. More than 24 hours old/);
 });
 
+viewerTest("the entry list does not redraw once the log has loaded", async (v) => {
+  await v.goto();
+  const row = await v.page.locator("#rows .row").first().elementHandle();
+  // Longer than scheduleFilter()'s 150 ms timer: a leftover redraw would
+  // replace the rows and detach the held element.
+  await v.page.waitForTimeout(300);
+  assert.ok(await row!.evaluate((el) => el.isConnected));
+});
+
 viewerTest(
   "nothing spills off a phone screen",
   async (v) => {

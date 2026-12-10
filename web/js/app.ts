@@ -918,17 +918,15 @@ const VALIDITY_BADGE: Record<Validity, [string, string]> = {
   unknown: ["unknown", "warn"],
 };
 
-let filterQueued = false;
+let filterTimer: number | undefined;
 function scheduleFilter(): void {
-  if (filterQueued) return;
-  filterQueued = true;
-  setTimeout(() => {
-    filterQueued = false;
-    applyFilter();
-  }, 150);
+  filterTimer ??= window.setTimeout(applyFilter, 150);
 }
 
 function applyFilter(): void {
+  // A direct call supersedes any redraw queued by scheduleFilter().
+  window.clearTimeout(filterTimer);
+  filterTimer = undefined;
   const s = state;
   if (!s?.leafHashes) return;
   // Filters come from the route, not the controls: a publisher named in a
