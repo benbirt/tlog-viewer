@@ -18,7 +18,7 @@ const raw = file("checkpoint-5522.txt").toString();
 const tile0: Bytes = new Uint8Array(file("tile-0-000.bin"));
 const origin = "paic.google.com/log/0";
 
-const verifier = await siteVerifier(new URL("../site/", import.meta.url));
+const verifier = await siteVerifier(new URL("../web/site/", import.meta.url));
 const verify = (checkpoint: string, expected = origin) => verifier.checkpoint(policy, checkpoint, expected);
 
 test("reads the snapshot policy", async () => {

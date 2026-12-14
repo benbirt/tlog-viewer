@@ -11,7 +11,7 @@ import type { Bytes } from "../../web/js/bytes.js";
 import type { TestLog, World } from "./testlog.js";
 
 export const SITE = "https://viewer.test/";
-const siteDir = fileURLToPath(new URL("../../site/", import.meta.url));
+const siteDir = fileURLToPath(new URL("../../web/site/", import.meta.url));
 const TYPES: Record<string, string> = {
   ".html": "text/html",
   ".js": "text/javascript",

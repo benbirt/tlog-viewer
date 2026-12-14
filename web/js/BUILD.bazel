@@ -1,0 +1,324 @@
+load("@aspect_rules_esbuild//esbuild:defs.bzl", "esbuild")
+load("@aspect_rules_js//js:defs.bzl", "js_library", "js_run_binary")
+load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
+load("@bazel_lib//lib:copy_file.bzl", "copy_file")
+
+# The viewer: one library per module, each compiled by tsc and served as it is
+# written.
+
+ts_project(
+    name = "analytics",
+    srcs = ["analytics.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    deps = [
+        ":analytics_client",
+        ":analytics_events",
+    ],
+)
+
+ts_project(
+    name = "analytics_client",
+    srcs = ["analytics_client.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    deps = [
+        ":analytics_events",
+        "//:node_modules/posthog-js",
+    ],
+)
+
+ts_project(
+    name = "analytics_events",
+    srcs = ["analytics_events.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    visibility = [
+        "//posthog:__pkg__",
+        "//tests:__subpackages__",
+    ],
+)
+
+# The page's entry point (web/index.html).
+ts_project(
+    name = "app",
+    srcs = ["app.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    visibility = ["//web:__pkg__"],
+    deps = [
+        ":analytics",
+        ":analytics_events",
+        ":build_info",
+        ":bytes",
+        ":claims",
+        ":config",
+        ":entry",
+        ":faults",
+        ":gowasm",
+        ":grow",
+        ":ingest",
+        ":interior",
+        ":policy_data",
+        ":pool",
+        ":tiles",
+        ":verifier",
+    ],
+)
+
+ts_project(
+    name = "bytes",
+    srcs = ["bytes.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    visibility = ["//tests:__subpackages__"],
+)
+
+ts_project(
+    name = "claims",
+    srcs = ["claims.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    visibility = ["//tests:__pkg__"],
+)
+
+ts_project(
+    name = "config",
+    srcs = ["config.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+)
+
+ts_project(
+    name = "deps",
+    srcs = ["deps.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    deps = [
+        "//:node_modules/@noble/curves",
+        "//:node_modules/jose",
+    ],
+)
+
+ts_project(
+    name = "entry",
+    srcs = ["entry.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    visibility = ["//tests:__pkg__"],
+    deps = [
+        ":bytes",
+        ":deps",
+    ],
+)
+
+ts_project(
+    name = "faults",
+    srcs = ["faults.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    visibility = ["//tests:__subpackages__"],
+    deps = [
+        ":bytes",
+        ":tiles",
+    ],
+)
+
+ts_project(
+    name = "gowasm",
+    srcs = ["gowasm.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+)
+
+# Shipped with the site, though no module imports it.
+ts_project(
+    name = "goworker",
+    srcs = ["goworker.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    visibility = ["//web:__pkg__"],
+    deps = [":gowasm"],
+)
+
+ts_project(
+    name = "grow",
+    srcs = ["grow.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    visibility = ["//tests:__pkg__"],
+    deps = [
+        ":bytes",
+        ":tiles",
+        ":verifier",
+    ],
+)
+
+ts_project(
+    name = "ingest",
+    srcs = ["ingest.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    visibility = ["//tests:__pkg__"],
+    deps = [
+        ":bytes",
+        ":entry",
+        ":faults",
+        ":tiles",
+        ":verifier",
+    ],
+)
+
+ts_project(
+    name = "interior",
+    srcs = ["interior.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    visibility = ["//tests:__pkg__"],
+    deps = [
+        ":bytes",
+        ":tiles",
+        ":verifier",
+    ],
+)
+
+ts_project(
+    name = "pool",
+    srcs = ["pool.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    deps = [
+        ":bytes",
+        ":ingest",
+        ":tiles",
+        ":verifier",
+        ":worker",
+    ],
+)
+
+ts_project(
+    name = "tiles",
+    srcs = ["tiles.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    visibility = ["//tests:__pkg__"],
+    deps = [":bytes"],
+)
+
+ts_project(
+    name = "verifier",
+    srcs = ["verifier.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    visibility = [
+        "//tests:__subpackages__",
+        "//tools:__pkg__",
+    ],
+    deps = [":bytes"],
+)
+
+ts_project(
+    name = "worker",
+    srcs = ["worker.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig",
+    deps = [
+        ":bytes",
+        ":faults",
+        ":gowasm",
+        ":ingest",
+        ":tiles",
+        ":verifier",
+    ],
+)
+
+# The verifier policy for the production PAIC logs, from google-tlog-witness.
+copy_file(
+    name = "policy_file",
+    src = "@google_tlog_witness//policies/paic:prod-verifier.policy",
+    out = "prod-verifier.policy",
+)
+
+# Bakes the policy into a JS module, failing the build if the verifier the
+# page will read it with rejects it.
+js_run_binary(
+    name = "policy_data_js",
+    srcs = [
+        ":prod-verifier.policy",
+        "//:module_bazel",
+        "//verifier:tinygo_wasm_exec",
+        "//verifier:verifier_tinygo",
+    ],
+    args = [
+        "$(rootpath :prod-verifier.policy)",
+        "$(rootpath //:module_bazel)",
+        "$(rootpath //verifier:verifier_tinygo)",
+        "$(rootpath //verifier:tinygo_wasm_exec)",
+    ],
+    stdout = "policy_data.js",
+    tool = "//tools:gen_policy",
+)
+
+# The generated module with its hand-written types, so that compiling what
+# imports it does not wait for it to be generated.
+js_library(
+    name = "policy_data",
+    srcs = [
+        "policy_data.d.ts",
+        ":policy_data_js",
+    ],
+    visibility = ["//tests:__subpackages__"],
+)
+
+# Says which commit the site was built from, in builds made with
+# --config=release; otherwise that it is a development build.
+js_run_binary(
+    name = "build_info_js",
+    stamp = -1,
+    stdout = "build_info.js",
+    tool = "//tools:gen_build_info",
+)
+
+js_library(
+    name = "build_info",
+    srcs = [
+        "build_info.d.ts",
+        ":build_info_js",
+    ],
+)
+
+# Third-party parsing code (deps.ts), bundled into a single file the other
+# modules import like any other. Not minified, so that it can be read.
+esbuild(
+    name = "deps_bundle",
+    srcs = ["deps.ts"],
+    entry_point = "deps.ts",
+    format = "esm",
+    output = "bundled/deps.js",
+    platform = "browser",
+    sourcemap = "",
+    target = "es2022",
+    visibility = ["//web:__pkg__"],
+    deps = [
+        "//:node_modules/@noble/curves",
+        "//:node_modules/jose",
+    ],
+)
+
+# PostHog (analytics_client.ts with posthog-js), bundled the same way and
+# fetched only when a visit may be counted: see analytics.ts.
+esbuild(
+    name = "analytics_bundle",
+    srcs = [
+        "analytics_client.ts",
+        "analytics_events.ts",
+    ],
+    entry_point = "analytics_client.ts",
+    format = "esm",
+    output = "bundled/analytics_client.js",
+    platform = "browser",
+    sourcemap = "",
+    target = "es2022",
+    visibility = ["//web:__pkg__"],
+    deps = ["//:node_modules/posthog-js"],
+)

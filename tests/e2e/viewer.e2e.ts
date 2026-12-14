@@ -12,7 +12,7 @@ const SIZE = 300;
 
 let browser: Browser;
 let world: World;
-const verifier = await siteVerifier(new URL("../../site/", import.meta.url));
+const verifier = await siteVerifier(new URL("../../web/site/", import.meta.url));
 
 before(async () => {
   [browser, world] = await Promise.all([launch(), buildWorld(verifier)]);

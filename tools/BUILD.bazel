@@ -1,19 +1,100 @@
+load("@aspect_rules_js//js:defs.bzl", "js_binary")
 load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
 load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
 load("@bazel_style//:defs.bzl", "style")
 
-# The Node tools that build and serve the site (run from the root package)
-# and the WebAssembly loader the tests share.
+# The WebAssembly loader the build and the tests share.
 ts_project(
-    name = "tools",
-    srcs = glob(["*.ts"]),
+    name = "wasm",
+    srcs = ["wasm.ts"],
     declaration = True,
     tsconfig = "//:tsconfig_node",
-    visibility = ["//:__pkg__"],
+    visibility = ["//tests:__subpackages__"],
     deps = [
         "//:node_modules/@types/node",
-        "//:web",
+        "//web/js:verifier",
     ],
+)
+
+ts_project(
+    name = "gen_policy_lib",
+    srcs = ["gen_policy.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig_node",
+    deps = [
+        ":wasm",
+        "//:node_modules/@types/node",
+        "//web/js:verifier",
+    ],
+)
+
+js_binary(
+    name = "gen_policy",
+    data = [
+        ":gen_policy_lib",
+        "//:package_json",
+    ],
+    entry_point = "gen_policy.js",
+    visibility = ["//web/js:__pkg__"],
+)
+
+ts_project(
+    name = "gen_build_info_lib",
+    srcs = ["gen_build_info.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig_node",
+    deps = ["//:node_modules/@types/node"],
+)
+
+js_binary(
+    name = "gen_build_info",
+    data = [
+        ":gen_build_info_lib",
+        "//:package_json",
+    ],
+    entry_point = "gen_build_info.js",
+    visibility = ["//web/js:__pkg__"],
+)
+
+ts_project(
+    name = "gen_licenses_lib",
+    srcs = ["gen_licenses.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig_node",
+    deps = ["//:node_modules/@types/node"],
+)
+
+js_binary(
+    name = "gen_licenses",
+    data = [
+        ":gen_licenses_lib",
+        # The packages whose licences it reads.
+        "//:node_modules/@noble/curves",
+        "//:node_modules/jose",
+        "//:node_modules/posthog-js",
+        "//:package_json",
+    ],
+    entry_point = "gen_licenses.js",
+    visibility = ["//web:__pkg__"],
+)
+
+ts_project(
+    name = "serve_lib",
+    srcs = ["serve.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig_node",
+    deps = ["//:node_modules/@types/node"],
+)
+
+# bazel run //tools:serve [-- port]
+js_binary(
+    name = "serve",
+    data = [
+        ":serve_lib",
+        "//:package_json",
+        "//web:site",
+    ],
+    entry_point = "serve.js",
 )
 
 # bazel run //tools:format formats every git-tracked file, with the formatters

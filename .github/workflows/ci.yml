@@ -2,7 +2,7 @@ name: CI
 
 # Tests and deploys via benbirt/github-infra's bazel-ci action. The test job
 # runs actionlint, bazel test //..., the bazel-style format check and Starlark
-# lint, and builds //:site with --config=release; it is the check the
+# lint, and builds //web:site with --config=release; it is the check the
 # repository's ruleset requires. On pushes to main, bazel-ci also attests the
 # site's provenance and uploads the Pages artifact, which deploy publishes to
 # GitHub Pages. Deploys run one at a time and are never cancelled.
@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: benbirt/github-infra/.github/actions/bazel-ci@f0ef2a0621f2092a4b5500721c6a2115583748c6 # v2.1.1
         with:
-          pages_target: //:site
+          pages_target: //web:site
           pages_flags: --config=release
 
   deploy:

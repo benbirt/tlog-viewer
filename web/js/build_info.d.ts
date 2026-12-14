@@ -1,4 +1,4 @@
-// Types for build_info.js, which //:build_info generates at build time.
+// Types for build_info.js, which //web/js:build_info_js generates at build time.
 
 /** Which source the site was built from. */
 export const BUILD: {

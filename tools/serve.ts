@@ -1,9 +1,9 @@
-// Minimal static file server for local development: bazel run //:serve [-- port]
+// Minimal static file server for local development: bazel run //tools:serve [-- port]
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 
-const root = resolve("site");
+const root = resolve("web/site");
 const port = Number(process.argv[2] ?? 8080);
 const types: Record<string, string> = {
   ".html": "text/html; charset=utf-8",

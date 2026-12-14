@@ -9,7 +9,7 @@ import { siteVerifier } from "../tools/wasm.js";
 
 const file = (f: string) => readFileSync(new URL("testdata/" + f, import.meta.url));
 const policy = file("prod-verifier-668ba3c.policy").toString();
-const verifier = await siteVerifier(new URL("../site/", import.meta.url));
+const verifier = await siteVerifier(new URL("../web/site/", import.meta.url));
 const raw = file("checkpoint-5522.txt").toString();
 const bundle: Bytes = new Uint8Array(file("entries-first7.bin"));
 const tile0: Bytes = new Uint8Array(file("tile-0-000.bin"));

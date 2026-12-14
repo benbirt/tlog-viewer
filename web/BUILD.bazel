@@ -1,0 +1,60 @@
+load("@aspect_rules_js//js:defs.bzl", "js_info_files", "js_run_binary")
+load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
+
+# The licences of the third-party code in the bundles, served beside them.
+js_run_binary(
+    name = "licenses",
+    srcs = [
+        "//web/js:analytics_bundle",
+        "//web/js:deps_bundle",
+    ],
+    args = [
+        "$(rootpath //web/js:deps_bundle)",
+        "$(rootpath //web/js:analytics_bundle)",
+    ],
+    stdout = "third-party-licenses.txt",
+    tool = "//tools:gen_licenses",
+)
+
+# The modules the site serves: the page's entry point and what it imports.
+js_info_files(
+    name = "modules",
+    srcs = [
+        "//web/js:app",
+        "//web/js:goworker",
+    ],
+    include_npm_sources = False,
+)
+
+# The static site, ready to serve from any web server.
+copy_to_directory(
+    name = "site",
+    srcs = [
+        "index.html",
+        "style.css",
+        ":licenses",
+        ":modules",
+        "//web/js:analytics_bundle",
+        "//web/js:deps_bundle",
+        # The verifier: the Go implementations of the transparency formats
+        # as WebAssembly, the script that runs it, and their licences.
+        "//verifier:notices",
+        "//verifier:tinygo_wasm_exec",
+        "//verifier:verifier_tinygo",
+    ],
+    # tsc's own deps.js and analytics_client.js, with their bare imports,
+    # give way to the bundles.
+    exclude_srcs_patterns = [
+        "**/js/analytics_client.js",
+        "**/js/deps.js",
+    ],
+    replace_prefixes = {
+        "js/bundled": "js",
+        "verifier": "wasm",
+    },
+    root_paths = ["web"],
+    visibility = [
+        "//tests:__subpackages__",
+        "//tools:__pkg__",
+    ],
+)
