@@ -20,7 +20,7 @@ let visitor: Browser;
 let automated: Browser;
 let userAgent: string;
 let world: World;
-const verifier = await siteVerifier(new URL("../../site/", import.meta.url));
+const verifier = await siteVerifier(new URL("../../web/site/", import.meta.url));
 
 before(async () => {
   // A request the harness cannot intercept, such as one made as a page closes, must fail.

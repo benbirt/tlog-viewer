@@ -1,0 +1,92 @@
+load("@aspect_rules_js//js:defs.bzl", "js_test")
+load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
+
+# Logs made up for the tests, signed by //tests/signer: a test that uses it
+# sets SIGNER_WASM and SIGNER_EXEC.
+ts_project(
+    name = "testlog",
+    srcs = ["testlog.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig_node",
+    visibility = ["//tests/verifier:__pkg__"],
+    deps = [
+        "//:node_modules/@types/node",
+        "//tools:wasm",
+        "//web/js:bytes",
+        "//web/js:verifier",
+    ],
+)
+
+# Runs the built site in a real browser against those logs. Needs Chrome on
+# the machine: see chromePath() in harness.ts. Nothing is fetched from the
+# network.
+ts_project(
+    name = "harness",
+    srcs = ["harness.ts"],
+    data = ["//web:site"],
+    declaration = True,
+    tsconfig = "//:tsconfig_node",
+    deps = [
+        ":testlog",
+        "//:node_modules/@types/node",
+        "//:node_modules/playwright-core",
+        "//web/js:bytes",
+    ],
+)
+
+ts_project(
+    name = "viewer_test_lib",
+    srcs = ["viewer.e2e.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig_node",
+    deps = [
+        ":harness",
+        ":testlog",
+        "//:node_modules/@types/node",
+        "//:node_modules/playwright-core",
+        "//tools:wasm",
+        "//web/js:faults",
+    ],
+)
+
+# Usage analytics, at the deployed address. Requests to PostHog are answered
+# by the harness.
+ts_project(
+    name = "analytics_test_lib",
+    srcs = ["analytics.e2e.ts"],
+    declaration = True,
+    tsconfig = "//:tsconfig_node",
+    deps = [
+        ":harness",
+        ":testlog",
+        "//:node_modules/@types/node",
+        "//:node_modules/playwright-core",
+        "//tools:wasm",
+        "//web/js:analytics_events",
+    ],
+)
+
+[
+    js_test(
+        name = name + "_test",
+        size = "medium",
+        data = [
+            ":" + name + "_test_lib",
+            "//:package_json",
+            "//tests/signer",
+            "//verifier:go_wasm_exec",
+            "//web:site",
+        ],
+        entry_point = name + ".e2e.js",
+        # Chrome expects a home directory it can write to.
+        env = {
+            "HOME": "/tmp",
+            "SIGNER_EXEC": "$(rootpath //verifier:go_wasm_exec)",
+            "SIGNER_WASM": "$(rootpath //tests/signer)",
+        },
+    )
+    for name in [
+        "analytics",
+        "viewer",
+    ]
+]

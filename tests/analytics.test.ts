@@ -51,7 +51,7 @@ test("the fragment is dropped from an address", () => {
 });
 
 test("the site serves PostHog apart from its own code, and may reach only PostHog's EU host", () => {
-  const site = new URL("../site/", import.meta.url);
+  const site = new URL("../web/site/", import.meta.url);
   const own = readFileSync(new URL("js/analytics.js", site), "utf8");
   assert.match(own, /import\("\.\/analytics_client\.js"\)/);
   assert.doesNotMatch(own, /posthog-js/);

@@ -21,5 +21,8 @@ go_binary(
     goarch = "wasm",
     goos = "js",
     pure = "on",
-    visibility = ["//:__pkg__"],
+    visibility = [
+        "//tests/e2e:__pkg__",
+        "//tests/verifier:__pkg__",
+    ],
 )

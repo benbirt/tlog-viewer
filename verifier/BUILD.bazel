@@ -6,7 +6,6 @@ load(":tinygo.bzl", "tinygo_wasm_exec", "wasm_notices")
 # which the page runs to verify logs. See main.go. It is built
 # twice from the same source: by TinyGo, which is what the site ships, and by
 # the Go compiler, which the tests hold the TinyGo build to.
-package(default_visibility = ["//:__pkg__"])
 
 go_library(
     name = "verifier_lib",
@@ -36,6 +35,7 @@ go_binary(
     goarch = "wasm",
     goos = "js",
     pure = "on",
+    visibility = ["//tests/verifier:__pkg__"],
 )
 
 # The JavaScript half of Go's WebAssembly runtime, from the Go SDK.
@@ -44,6 +44,10 @@ genrule(
     srcs = ["@go_sdk//:lib/wasm/wasm_exec.js"],
     outs = ["go_wasm_exec.js"],
     cmd = "cp $< $@",
+    visibility = [
+        "//tests/e2e:__pkg__",
+        "//tests/verifier:__pkg__",
+    ],
 )
 
 # Built from the same go_library and the dependencies Bazel resolved for it,
@@ -54,10 +58,22 @@ tinygo_binary(
     embed = [":verifier_lib"],
     tags = ["block-network"],
     target = "wasm",
+    visibility = [
+        "//tests/verifier:__pkg__",
+        "//web:__pkg__",
+        "//web/js:__pkg__",
+    ],
 )
 
 # TinyGo's own JavaScript runtime, which differs from Go's.
-tinygo_wasm_exec(name = "tinygo_wasm_exec")
+tinygo_wasm_exec(
+    name = "tinygo_wasm_exec",
+    visibility = [
+        "//tests/verifier:__pkg__",
+        "//web:__pkg__",
+        "//web/js:__pkg__",
+    ],
+)
 
 # The licences of the code in the module the site ships, served beside it.
 # Go modules and the Go SDK do not export their licence files to Bazel, so the texts are kept
@@ -92,4 +108,5 @@ wasm_exec.js, under the licences of those two projects.""",
         "lib/musl/COPYRIGHT": "musl (the source of much of wasi-libc)",
         "lib/compiler-rt-builtins/LICENSE.TXT": "compiler-rt builtins (LLVM)",
     },
+    visibility = ["//web:__pkg__"],
 )

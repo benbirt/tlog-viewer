@@ -5,7 +5,7 @@ import { extendLeafHashes } from "../web/js/grow.js";
 import { LogClient } from "../web/js/tiles.js";
 import { siteVerifier } from "../tools/wasm.js";
 
-const verifier = await siteVerifier(new URL("../site/", import.meta.url));
+const verifier = await siteVerifier(new URL("../web/site/", import.meta.url));
 
 /** Follows a log from one size to another, fetching the tiles the verifier says can have changed. */
 const extend = async (client: LogClient, old: Bytes, oldSize: number, newSize: number) =>

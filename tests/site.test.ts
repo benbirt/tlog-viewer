@@ -7,7 +7,7 @@ import test from "node:test";
 // server for exactly that and gets a 404. This checks the site as built, in
 // which the one module with third-party imports has been bundled.
 test("every import in the served modules names a file that exists", () => {
-  const dir = new URL("../site/js/", import.meta.url);
+  const dir = new URL("../web/site/js/", import.meta.url);
   const modules = readdirSync(dir).filter((f) => f.endsWith(".js"));
   assert.ok(modules.includes("app.js"));
   assert.ok(modules.includes("policy_data.js"));
@@ -27,7 +27,7 @@ test("every import in the served modules names a file that exists", () => {
 });
 
 test("the verifier is served where its worker looks for it, with its licences", () => {
-  const site = new URL("../site/", import.meta.url);
+  const site = new URL("../web/site/", import.meta.url);
   const worker = readFileSync(new URL("js/gowasm.js", site), "utf8");
   const fetched = [...worker.matchAll(/new URL\("([^"]+)", import\.meta\.url\)/g)].map((m) => m[1]!);
   assert.deepEqual(fetched.sort(), ["../wasm/tinygo_wasm_exec.js", "../wasm/verifier.wasm"]);

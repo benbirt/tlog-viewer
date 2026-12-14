@@ -11,7 +11,7 @@ ts_project(
     deps = [
         "//:node_modules/@benbirt/posthog-dashboard",
         "//:node_modules/@types/node",
-        "//:web",
+        "//web/js:analytics_events",
     ],
 )
 

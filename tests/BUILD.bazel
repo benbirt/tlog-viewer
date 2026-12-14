@@ -1,0 +1,105 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library", "js_test")
+load("@aspect_rules_ts//ts:defs.bzl", "ts_project")
+
+# What each tests/<name>.test.ts imports, and the files it reads.
+TESTS = {
+    "analytics": {
+        "deps": ["//web/js:analytics_events"],
+        "data": ["//web:site"],
+    },
+    "claims": {
+        "deps": ["//web/js:claims"],
+    },
+    "faults": {
+        "deps": [
+            "//tools:wasm",
+            "//web/js:bytes",
+            "//web/js:entry",
+            "//web/js:faults",
+            "//web/js:tiles",
+        ],
+        "data": [
+            "testdata/checkpoint-5522.txt",
+            "testdata/entries-first7.bin",
+            "testdata/prod-verifier-668ba3c.policy",
+            "testdata/tile-0-000.bin",
+            "//web:site",
+        ],
+    },
+    "grow": {
+        "deps": [
+            "//tools:wasm",
+            "//web/js:bytes",
+            "//web/js:grow",
+            "//web/js:tiles",
+        ],
+        "data": ["//web:site"],
+    },
+    "log": {
+        "deps": [
+            "//tools:wasm",
+            "//web/js:bytes",
+            "//web/js:entry",
+            "//web/js:ingest",
+            "//web/js:interior",
+            "//web/js:tiles",
+        ],
+        "data": [
+            "testdata/entries-first7.bin",
+            "testdata/tile-0-000.bin",
+            "//web:site",
+        ],
+    },
+    "site": {
+        "data": ["//web:site"],
+    },
+    "verifier": {
+        "deps": [
+            "//tools:wasm",
+            "//web/js:bytes",
+            "//web/js:policy_data",
+            "//web/js:verifier",
+        ],
+        "data": [
+            "testdata/checkpoint-5522.txt",
+            "testdata/prod-verifier-668ba3c.policy",
+            "testdata/tile-0-000.bin",
+            "testdata/tile-1-000-first-hash.bin",
+            "//web:site",
+        ],
+    },
+}
+
+[
+    ts_project(
+        name = name + "_test_lib",
+        srcs = [name + ".test.ts"],
+        declaration = True,
+        tsconfig = "//:tsconfig_node",
+        deps = ["//:node_modules/@types/node"] + test.get("deps", []),
+    )
+    for name, test in TESTS.items()
+]
+
+[
+    js_test(
+        name = name + "_test",
+        size = "small",
+        data = [
+            ":" + name + "_test_lib",
+            "//:package_json",
+        ] + test.get("data", []),
+        entry_point = name + ".test.js",
+    )
+    for name, test in TESTS.items()
+]
+
+js_library(
+    name = "testdata",
+    srcs = [
+        "testdata/checkpoint-5522.txt",
+        "testdata/entries-first7.bin",
+        "testdata/prod-verifier-668ba3c.policy",
+    ],
+    visibility = ["//tests/verifier:__pkg__"],
+)

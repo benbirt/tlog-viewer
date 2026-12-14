@@ -1,4 +1,4 @@
-// Types for policy_data.js, which //:policy_data generates from the
+// Types for policy_data.js, which //web/js:policy_data_js generates from the
 // google-tlog-witness policy at build time.
 
 /** The tlog-policy the viewer trusts. */

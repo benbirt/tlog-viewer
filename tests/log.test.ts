@@ -13,7 +13,7 @@ const read = (f: string): Bytes => new Uint8Array(readFileSync(new URL("testdata
 const bytes = (s: string): Bytes => new Uint8Array(Buffer.from(s));
 const bundle = read("entries-first7.bin");
 const tile0 = read("tile-0-000.bin");
-const verifier = await siteVerifier(new URL("../site/", import.meta.url));
+const verifier = await siteVerifier(new URL("../web/site/", import.meta.url));
 const entries = await verifier.splitBundle(bundle);
 const firstTile = { index: 0, width: 7, first: 0, path: "tile/0/000.p/7", entries: "tile/entries/000.p/7" };
 

@@ -1,5 +1,5 @@
 // PostHog wrapper, bundled on its own as js/analytics_client.js (see
-// //:analytics_bundle). analytics.ts imports it only when a visit may be
+// //web/js:analytics_bundle). analytics.ts imports it only when a visit may be
 // counted, so uncounted visits never download it.
 
 import posthog from "posthog-js";
