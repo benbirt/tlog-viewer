@@ -98,7 +98,7 @@ git_override(
 )
 
 # OpenTofu for the PostHog usage dashboard (posthog/).
-bazel_dep(name = "rules_tofu", version = "0.7.0", dev_dependency = True)
+bazel_dep(name = "rules_tofu", version = "0.7.1", dev_dependency = True)
 
 tofu = use_extension("@rules_tofu//toolchain:extensions.bzl", "tofu", dev_dependency = True)
 use_repo(tofu, "tofu_toolchains")

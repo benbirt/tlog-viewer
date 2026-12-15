@@ -315,7 +315,8 @@
     "https://bcr.bazel.build/modules/rules_swift/3.1.2/MODULE.bazel": "72c8f5cf9d26427cee6c76c8e3853eb46ce6b0412a081b2b6db6e8ad56267400",
     "https://bcr.bazel.build/modules/rules_swift/3.1.2/source.json": "e85761f3098a6faf40b8187695e3de6d97944e98abd0d8ce579cb2daf6319a66",
     "https://bcr.bazel.build/modules/rules_tofu/0.7.0/MODULE.bazel": "951ffdc91c7a19914b49548f83eb062e6271fd25fc71ad19d44c0e160528d472",
-    "https://bcr.bazel.build/modules/rules_tofu/0.7.0/source.json": "1e45d88858cf3b2217aa90296ba55b18f8b20f84fa2cda653b8ea721767c3dfc",
+    "https://bcr.bazel.build/modules/rules_tofu/0.7.1/MODULE.bazel": "fee5413157755dc9fa007a327a6981d5a959140e45da7ebc7654ea8f71475938",
+    "https://bcr.bazel.build/modules/rules_tofu/0.7.1/source.json": "b7eba9a7d3ed08c6eb32f9ace634e65980a3a315559fb860efea4f651814a923",
     "https://bcr.bazel.build/modules/stardoc/0.5.0/MODULE.bazel": "f9f1f46ba8d9c3362648eea571c6f9100680efc44913618811b58cc9c02cd678",
     "https://bcr.bazel.build/modules/stardoc/0.5.1/MODULE.bazel": "1a05d92974d0c122f5ccf09291442580317cdd859f07a8655f1db9a60374f9f8",
     "https://bcr.bazel.build/modules/stardoc/0.5.3/MODULE.bazel": "c7f6948dae6999bf0db32c1858ae345f112cacf98f174c7a8bb707e41b974f1c",
@@ -1164,8 +1165,8 @@
         },
         {
           "importpath": "golang.org/x/net",
-          "sha256": "59f20bf6aae4b1be4433bd4a82651520a7f00e0132ee25e7d34baf21b7df9514",
-          "version": "v0.54.0"
+          "sha256": "ba56dceb42bf7ab4eeea7603daa4162ae9205d48208b2abbc65b0cdbdf9e627b",
+          "version": "v0.55.0"
         },
         {
           "importpath": "golang.org/x/sync",
