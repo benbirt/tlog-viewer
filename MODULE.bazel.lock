@@ -349,7 +349,7 @@
   "moduleExtensions": {
     "@@aspect_rules_esbuild+//esbuild:extensions.bzl%esbuild": {
       "general": {
-        "bzlTransitiveDigest": "DMbMZc4gtzEO8/5Pd8fzBntpnDdJWOFhmVLbJ7K3u7g=",
+        "bzlTransitiveDigest": "olGRhAlDtef/BDWUFMs85n0F06r3uS+AJqCmvqWem+0=",
         "usagesDigest": "ZqBbSnzAi8ZyBL3PXnAGtDMIdC2pcuieJWMY3/94lvA=",
         "recordedInputs": [
           "REPO_MAPPING:aspect_rules_esbuild+,aspect_rules_js aspect_rules_js+",
@@ -573,7 +573,7 @@
     },
     "@@rules_multitool+//multitool:extension.bzl%multitool": {
       "general": {
-        "bzlTransitiveDigest": "IdhAwh7DVbOQFRnE5UPfiQLCzrlbgkwt+h5k0c7aoNc=",
+        "bzlTransitiveDigest": "uFQm5o2bfXjvwjlry4flOe8V4HmacJMV5CjMlrbIa7M=",
         "usagesDigest": "SrPW/7S5cPCFU/aBTjncJPBVfspfbKrn+DTtv5DBo1Q=",
         "recordedInputs": [
           "REPO_MAPPING:bazel_features+,bazel_features_globals bazel_features++version_extension+bazel_features_globals",
