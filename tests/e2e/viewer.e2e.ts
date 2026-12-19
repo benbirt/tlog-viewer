@@ -67,6 +67,51 @@ viewerTest("a healthy log verifies and is listed newest first", async (v) => {
   assert.match(await v.text("#policy-source"), /\/\/test:policy from google-tlog-witness@0000000/);
 });
 
+const tabs = (v: Viewer) => v.page.$$eval("#logs a", (els) => els.map((el) => el.textContent));
+const currentTab = (v: Viewer) => v.page.locator('#logs a[aria-current="page"]').getAttribute("data-origin");
+
+viewerTest("tabs show each log's status, and the current one follows the log on screen", async (v, w) => {
+  await v.page.clock.install();
+  await v.goto();
+  assert.deepEqual(await tabs(v), [
+    "test.example/log/0 300",
+    "test.example/log/1 empty",
+    "test.example/log/2 not published",
+  ]);
+  assert.match(
+    (await v.page.locator("#logs a").first().getAttribute("title"))!,
+    /^300 entries, witnessed \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC$/,
+  );
+
+  await w.main.append(20);
+  await v.serve(w.main);
+  await nextCheck(v);
+  assert.equal((await tabs(v))[0], "test.example/log/0 320");
+
+  // A checkpoint that fails its checks does not show an entry count.
+  await v.serve(w.main, { witnesses: 1 });
+  await nextCheck(v);
+  assert.equal((await tabs(v))[0], "test.example/log/0 failed checks");
+});
+
+viewerTest("an address that names no log opens the last log that has entries", async (v, w) => {
+  await v.goto();
+  assert.equal(await currentTab(v), w.main.origin);
+
+  const later = w.empty.fork();
+  await later.append(3);
+  await v.serve(later);
+  await v.goto();
+  assert.equal(await currentTab(v), later.origin);
+  assert.equal(await v.text("#count"), "3 entries");
+  assert.equal(await v.hash(), "");
+
+  // A log that is named is opened whatever the others hold.
+  await v.goto(`#log=${w.main.origin}`);
+  assert.equal(await currentTab(v), w.main.origin);
+  assert.equal(await v.text("#count"), "300 entries");
+});
+
 viewerTest("an empty log and an unpublished one are told apart", async (v, w) => {
   await v.goto(`#log=${w.empty.origin}`);
   assert.equal(await v.outcome(), "ok ok ok ok");

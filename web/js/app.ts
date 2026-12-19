@@ -27,6 +27,8 @@ import {
 const DEFAULT_PAGE_SIZE = 50;
 /** A checkpoint last witnessed longer ago than this draws a warning. */
 const STALE_AFTER_SECONDS = 24 * 60 * 60;
+/** How long the survey of the logs waits for each checkpoint. */
+const SURVEY_TIMEOUT_SECONDS = 10;
 // Everything to do with transparency formats is done by the verifier: the Go
 // implementations, running as WebAssembly in a worker. If it cannot start, or
 // cannot read the policy compiled into the page, there is nothing to show.
@@ -46,6 +48,26 @@ const checkpointWord = policy.quorum === "none" ? "verified" : "witnessed";
 const origins = policy.origins;
 /** Where a log serves its checkpoint, relative to its URL. */
 const checkpointPath = (await verifier.layout(0, 0)).checkpoint;
+
+/** What a log's tab shows: the checkpoint the page judged for it, or why there is none. */
+type LogStatus = { size: number; ok: boolean; witnessedAt: bigint | null } | "unpublished" | "unavailable";
+const statuses = new Map<string, LogStatus>();
+/** Set once the page has a log to show. Until then no tab is the current one. */
+let routed = false;
+
+/**
+ * The log shown when the address names none: the last in the policy whose
+ * checkpoint has entries, whether or not that checkpoint passed its checks.
+ * Among the PAIC logs today, log/0 has stopped growing, log/1 is growing and
+ * log/2 is empty.
+ */
+function defaultOrigin(): string {
+  const withEntries = origins.filter((o) => {
+    const status = statuses.get(o);
+    return typeof status === "object" && status.size > 0;
+  });
+  return withEntries.at(-1) ?? origins[0] ?? "";
+}
 
 type Entry = CheckedEntry;
 
@@ -206,7 +228,7 @@ function readRoute(): Route {
   const validity = p.get("validity") ?? "";
   const pageSize = number("per");
   return {
-    origin: log !== null && origins.includes(log) ? log : (origins[0] ?? ""),
+    origin: log !== null && origins.includes(log) ? log : defaultOrigin(),
     entry: number("entry"),
     q: p.get("q") ?? "",
     validity: VALIDITIES.includes(validity) ? (validity as Validity) : "",
@@ -318,6 +340,72 @@ function markCurrentLog(origin: string): void {
   }
 }
 
+const statusOf = (r: CheckpointResult): LogStatus => ({
+  size: r.checkpoint.size,
+  ok: r.ok,
+  witnessedAt: r.witnessedAt,
+});
+
+/** A status in a word or two for a tab, in full for its tooltip, and as a state to style it by. */
+function describeStatus(status: LogStatus): { state: string; short: string; full: string } {
+  if (status === "unpublished") return { state: "none", short: "not published", full: "No checkpoint published" };
+  if (status === "unavailable")
+    return { state: "warn", short: "unavailable", full: "The checkpoint could not be fetched or read" };
+  if (!status.ok) return { state: "fail", short: "failed checks", full: "The checkpoint failed its checks" };
+  const witnessed = status.witnessedAt === null ? "" : `, witnessed ${fmtUnix(status.witnessedAt)}`;
+  return status.size === 0
+    ? { state: "empty", short: "empty", full: `No entries${witnessed}` }
+    : {
+        state: "ok",
+        short: count(status.size),
+        full: `${count(status.size)} ${status.size === 1 ? "entry" : "entries"}${witnessed}`,
+      };
+}
+
+/** Draws a tab for each log in the policy, with its status once known. */
+function renderTabs(): void {
+  $("logs").replaceChildren(
+    ...origins.map((o) => {
+      const status = statuses.get(o);
+      if (!status) return h("a", { href: href(logRoute(o)), "data-origin": o }, o);
+      const { state, short, full } = describeStatus(status);
+      return h(
+        "a",
+        { href: href(logRoute(o)), "data-origin": o, "data-status": state, title: full, "aria-label": `${o}: ${full}` },
+        o,
+        " ",
+        h("span", { class: "tab-status" }, short),
+      );
+    }),
+  );
+  if (routed) markCurrentLog(ui.origin);
+}
+
+function setStatus(origin: string, status: LogStatus): void {
+  statuses.set(origin, status);
+  renderTabs();
+}
+
+/**
+ * Fetches and judges the checkpoint of every log, for the tabs and for
+ * choosing the log to open. A log the page has loaded in the meantime keeps
+ * the status that load gave it.
+ */
+async function surveyLogs(): Promise<void> {
+  await Promise.all(
+    origins.map(async (o) => {
+      let status: LogStatus;
+      try {
+        const client = new LogClient(logBaseUrl(o), undefined, AbortSignal.timeout(SURVEY_TIMEOUT_SECONDS * 1000));
+        status = statusOf(await verifier.checkpoint(POLICY_TEXT, await client.checkpoint(checkpointPath), o));
+      } catch (e) {
+        status = e instanceof HttpError && e.status === 404 ? "unpublished" : "unavailable";
+      }
+      if (!statuses.has(o)) setStatus(o, status);
+    }),
+  );
+}
+
 /** Set while load() closes the entry drawer, so that doing so keeps the URL. */
 let closingForReload = false;
 
@@ -384,6 +472,7 @@ async function load(origin: string, attempt = 0): Promise<void> {
     } catch (e) {
       if (!live()) return;
       if (e instanceof HttpError && e.status === 404) {
+        setStatus(origin, "unpublished");
         setStep("step-log", "warn", "No checkpoint published.");
         for (const id of STEPS.slice(1)) setStep(id, "", "Nothing to check.");
         notice(`${origin} is in the trust policy, but nothing is published at ${s.client.url("checkpoint")} yet.`);
@@ -397,6 +486,7 @@ async function load(origin: string, attempt = 0): Promise<void> {
     s.size = cp.size;
     s.checkpointRaw = raw;
     s.result = result;
+    setStatus(origin, statusOf(result));
     renderCheckpoint(s, result);
     if (!showCheckpointSteps(s, result)) return;
 
@@ -720,6 +810,7 @@ async function refresh(): Promise<void> {
       // The same tree, witnessed again.
       s.checkpointRaw = raw;
       s.result = result;
+      setStatus(s.origin, statusOf(result));
       renderCheckpoint(s, result);
       showCheckpointSteps(s, result);
       return markChecked(true);
@@ -756,6 +847,7 @@ async function refresh(): Promise<void> {
     s.entries.length = cp.size;
     s.checkpointRaw = raw;
     s.result = result;
+    setStatus(s.origin, statusOf(result));
     renderCheckpoint(s, result);
     showCheckpointSteps(s, result);
     showRootStep(cp.size, interior);
@@ -1387,7 +1479,7 @@ function renderDebug(fault: Fault | null): void {
   );
 }
 
-function init(): void {
+async function init(): Promise<void> {
   $("policy-source").replaceChildren(
     mono(POLICY_SOURCE.target),
     " from ",
@@ -1483,19 +1575,24 @@ function init(): void {
   // The URL changed other than through a control: a link was followed, or
   // the back button pressed.
   const onRoute = () => {
+    routed = true;
     ui = readRoute();
     syncControls();
-    $("logs").replaceChildren(...origins.map((o) => h("a", { href: href(logRoute(o)), "data-origin": o }, o)));
+    renderTabs();
     if (state?.origin !== ui.origin || state.fault !== ui.fault) {
       void load(ui.origin);
     } else {
-      markCurrentLog(ui.origin);
       applyFilter();
       openDetailFromRoute();
     }
   };
   window.addEventListener("hashchange", onRoute);
   window.addEventListener("popstate", onRoute);
+  // An address that names no log opens the one the survey picks, so it waits
+  // for the survey. One that names a log does not.
+  renderTabs();
+  const surveyed = surveyLogs();
+  if (!origins.includes(new URLSearchParams(location.hash.slice(1)).get("log") ?? "")) await surveyed;
   onRoute();
 
   // Follow the log while the page is being looked at, and catch up when it
@@ -1508,4 +1605,4 @@ function init(): void {
   });
 }
 
-init();
+await init();

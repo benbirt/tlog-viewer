@@ -184,13 +184,14 @@ export class Viewer {
     await this.settled();
   }
 
-  /** Waits until no step is in progress and the first has an outcome. */
+  /** Waits until no step is in progress, the first has an outcome, and every tab has its log's status. */
   async settled(): Promise<void> {
     await this.page.waitForFunction(() => {
       const steps = [...document.querySelectorAll<HTMLElement>(".step")];
       return (
         !!steps[0]!.dataset.state &&
         !steps.some((s) => s.dataset.state === "busy") &&
+        [...document.querySelectorAll<HTMLElement>("#logs a")].every((a) => !!a.dataset.status) &&
         !document.querySelector("#rows .row.pending:not(.unloaded)")
       );
     });
