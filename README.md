@@ -122,9 +122,28 @@ hash with the new ones to the new root), and adds the new entries. If the log
 contradicts what it showed before, by changing a published leaf or presenting
 a tree that is not an extension, the page says so and stops following it.
 
+When the page opens, it fetches and checks the checkpoint of every log in the
+policy to show its status on its tab in the header. A tab shows the entry count
+if the checkpoint passed, "empty" if it passed with no entries, "failed checks"
+if the policy rejected it, "not published" on HTTP 404, or "unavailable" if it
+could not be fetched or is not a signed checkpoint. Each tab's tooltip gives the
+status in full, with the time a passing checkpoint was witnessed where there is
+one. The tab for the log on screen updates from every checkpoint the page loads
+or follows for it, including under a simulated failure. The other tabs keep what
+the startup survey found and are not refreshed.
+
 Everything about the view is kept in the address: the log, search and filters,
 page, whether the checkpoint panel is open and which entry's drawer is open. Any
 view can be linked to or reloaded, and Back steps through pages and drawers.
+
+When the address has no `log=` parameter, the page waits for the startup survey
+before loading a log. It opens the last log in the policy's order whose
+checkpoint has entries, whether or not that checkpoint passed its checks. This
+avoids landing on an older log that has stopped growing or a newer one that is
+still empty. If no log has entries or none could be read, it opens the first log
+in the policy. The chosen log is not written into the address until the reader
+changes the view. An address that names a log loads it at once while the survey
+fills in the tabs.
 
 The footer has a debug menu that simulates failures (`web/js/faults.ts`): bad
 log signatures and cosignatures, a missing quorum, another log's checkpoint, an

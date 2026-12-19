@@ -113,6 +113,20 @@ h1 {
   background: var(--ink);
   color: var(--bg);
 }
+.tab-status {
+  margin-left: 4px;
+  font-family: var(--sans);
+  font-size: 12px;
+  opacity: 0.8;
+}
+.tabs a[data-status="warn"]:not([aria-current]) .tab-status {
+  color: var(--warn);
+  opacity: 1;
+}
+.tabs a[data-status="fail"]:not([aria-current]) .tab-status {
+  color: var(--bad);
+  opacity: 1;
+}
 .btn {
   font: inherit;
   font-size: 13px;
