@@ -11,7 +11,8 @@ For the selected log it:
 1. fetches the checkpoint and checks the log's signature (Ed25519 and
    ML-DSA-44) against the trust policy;
 2. checks the witness cosignatures and evaluates the policy's quorum rule,
-   warning if the quorum last saw the log in this state more than a day ago;
+   warning if the quorum last saw the log in this state more than a day ago
+   unless a later log has entries;
 3. fetches every level-0 hash tile and recomputes the Merkle root, which must
    equal the witnessed checkpoint's, then checks that the interior hash tiles
    the log serves are the ones those leaves imply;
@@ -123,14 +124,19 @@ contradicts what it showed before, by changing a published leaf or presenting
 a tree that is not an extension, the page says so and stops following it.
 
 When the page opens, it fetches and checks the checkpoint of every log in the
-policy to show its status on its tab in the header. A tab shows the entry count
-if the checkpoint passed, "empty" if it passed with no entries, "failed checks"
-if the policy rejected it, "not published" on HTTP 404, or "unavailable" if it
-could not be fetched or is not a signed checkpoint. Each tab's tooltip gives the
-status in full, with the time a passing checkpoint was witnessed where there is
-one. The tab for the log on screen updates from every checkpoint the page loads
-or follows for it, including under a simulated failure. The other tabs keep what
-the startup survey found and are not refreshed.
+policy to show its status on its tab in the header. A passing log's tab shows
+its entry count or that it is empty. Otherwise it says why there is no passing
+checkpoint. Each tab's tooltip gives the status in full, with the witnessed time
+where there is one. A passing checkpoint not witnessed for more than 24 hours is
+marked as stopped if a later log in the policy has entries, and as stale
+otherwise. For a stopped log, the witness step shows a neutral note instead of a
+staleness warning. It still states that newer checkpoints being withheld would
+look the same. The tab for the log on screen updates from every checkpoint the
+page loads or follows for it, including under a simulated failure. The other
+logs' checkpoints are checked again every minute while the page is visible, when
+it becomes visible again more than a minute after the last check, and on
+Refresh. Each survey also updates the witness step on screen, since what it says
+depends on the other logs.
 
 Everything about the view is kept in the address: the log, search and filters,
 page, whether the checkpoint panel is open and which entry's drawer is open. Any
@@ -143,7 +149,9 @@ avoids landing on an older log that has stopped growing or a newer one that is
 still empty. If no log has entries or none could be read, it opens the first log
 in the policy. The chosen log is not written into the address until the reader
 changes the view. An address that names a log loads it at once while the survey
-fills in the tabs.
+fills in the tabs. Switching log by a tab keeps the search text and filters and
+resets the page. When a search or filter matches nothing, the table offers links
+to run the same search on any other logs with entries.
 
 The footer has a debug menu that simulates failures (`web/js/faults.ts`): bad
 log signatures and cosignatures, a missing quorum, another log's checkpoint, an

@@ -64,6 +64,8 @@ export function mayCount(env: Environment): boolean {
 
 /** A step's outcome from its state on the page (the `data-state` of its element). */
 export function stepOutcome(state: string | undefined): StepOutcome {
+  // A pass with a note beside it is still a pass.
+  if (state === "note") return "ok";
   return state === "ok" || state === "warn" || state === "fail" ? state : "not_reached";
 }
 
