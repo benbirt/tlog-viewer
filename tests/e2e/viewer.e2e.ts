@@ -112,6 +112,74 @@ viewerTest("an address that names no log opens the last log that has entries", a
   assert.equal(await v.text("#count"), "300 entries");
 });
 
+viewerTest("a log that has stopped is told apart from one whose checkpoint is only old", async (v, w) => {
+  await v.page.clock.install();
+  const later = w.empty.fork();
+  await later.append(3);
+  await v.serve(later);
+  await v.serve(w.main, { age: 2 * 86400 });
+  await v.goto(`#log=${w.main.origin}`);
+  // A later log has entries, so the old checkpoint is noted as stopped rather
+  // than warned on.
+  assert.equal(await v.outcome(), "ok note ok ok");
+  assert.match((await v.steps()).quorum.text, /Last witnessed 2 days ago\. The log appears to have stopped;/);
+  assert.match((await tabs(v))[0]!, /^test\.example\/log\/0 300 · stopped$/);
+  assert.equal((await tabs(v))[1], "test.example/log/1 3");
+  const states = () => v.page.$$eval("#logs a", (els) => els.map((el) => (el as HTMLElement).dataset.status));
+  assert.deepEqual(await states(), ["stopped", "live", "none"]);
+
+  // The other logs' tabs are kept up to date, and one seen to grow is marked.
+  await later.append(2);
+  await v.serve(later);
+  await nextCheck(v);
+  await v.page.waitForFunction(() => document.querySelectorAll("#logs a")[1]!.textContent === "test.example/log/1 5");
+  assert.equal(await v.page.locator("#logs a .tab-status.grew").count(), 1);
+
+  // The last log with entries is the one expected to be publishing.
+  await v.serve(later, { age: 2 * 86400 });
+  await v.goto(`#log=${later.origin}`);
+  assert.equal(await v.outcome(), "ok warn ok ok");
+  assert.match((await v.steps()).quorum.text, /Witnessed 2 days ago\. More than 24 hours old/);
+  assert.match((await tabs(v))[1]!, /^test\.example\/log\/1 5 · stale$/);
+  assert.deepEqual(await states(), ["stopped", "warn", "none"]);
+});
+
+viewerTest("a search carries over to another log", async (v, w) => {
+  const later = w.empty.fork();
+  await later.append(3);
+  await v.serve(later);
+  await v.goto(`#log=${w.main.origin}`);
+  await v.page.fill("#q", "no such thing anywhere");
+  assert.equal(await v.text("#rows"), "No entries in this log match. Search test.example/log/1.");
+
+  await v.page.click("#rows .empty a");
+  await v.page.waitForFunction(
+    () => document.querySelector<HTMLElement>('#logs a[aria-current="page"]')?.dataset.origin === "test.example/log/1",
+  );
+  await v.settled();
+  assert.equal(await v.page.inputValue("#q"), "no such thing anywhere");
+  assert.equal(await v.text("#rows"), "No entries in this log match. Search test.example/log/0.");
+
+  // The tabs carry the search as it now stands.
+  await v.page.fill("#q", "nor this");
+  await v.page.click(`#logs a[data-origin="${w.main.origin}"]`);
+  await v.page.waitForFunction(
+    () => document.querySelector<HTMLElement>('#logs a[aria-current="page"]')?.dataset.origin === "test.example/log/0",
+  );
+  await v.settled();
+  assert.equal(await v.page.inputValue("#q"), "nor this");
+});
+
+viewerTest("following the log does not move the page", async (v) => {
+  await v.page.clock.install();
+  await v.goto();
+  await v.page.evaluate(() => window.scrollTo(0, 400));
+  const at = await v.page.evaluate(() => window.scrollY);
+  assert.ok(at > 0);
+  await nextCheck(v);
+  assert.equal(await v.page.evaluate(() => window.scrollY), at);
+});
+
 viewerTest("an empty log and an unpublished one are told apart", async (v, w) => {
   await v.goto(`#log=${w.empty.origin}`);
   assert.equal(await v.outcome(), "ok ok ok ok");
@@ -247,7 +315,7 @@ viewerTest("the table pages through the whole log", async (v) => {
   assert.match(await v.text("#page-status"), /^Page 1 of 1/);
   await v.page.selectOption("#f-validity", "");
   await v.page.fill("#q", "no such thing anywhere");
-  assert.match(await v.text("#rows"), /No entries match/);
+  assert.match(await v.text("#rows"), /^No entries in this log match\.$/);
 });
 
 viewerTest("an entry's drawer shows its checks, its statement and the entry as recorded", async (v) => {

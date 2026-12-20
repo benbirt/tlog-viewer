@@ -73,7 +73,7 @@ export interface StepState {
 export class Viewer {
   /** What each log origin currently serves, by path. */
   private readonly served = new Map<string, Map<string, Bytes>>();
-  /** Paths requested from logs since the last call to takeRequests(). */
+  /** Paths requested from the main log since the last call to takeRequests(). */
   private requests: string[] = [];
   /** Titles served for claim documents, by URL. */
   readonly documents = new Map<string, string>();
@@ -141,7 +141,7 @@ export class Viewer {
           const prefix = `/${origin}/`;
           if (!url.pathname.startsWith(prefix)) continue;
           const path = url.pathname.slice(prefix.length);
-          v.requests.push(path);
+          if (origin === world.main.origin) v.requests.push(path);
           const body = files.get(path);
           return body
             ? route.fulfill({ headers: cors, contentType: "application/octet-stream", body: Buffer.from(body) })

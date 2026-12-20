@@ -113,11 +113,56 @@ h1 {
   background: var(--ink);
   color: var(--bg);
 }
+.tab-dot {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+.tabs a[data-status="live"] .tab-dot {
+  background: var(--ok);
+}
+.tabs a[data-status="empty"] .tab-dot {
+  border: 1.5px solid var(--muted);
+}
+.tabs a[data-status="stopped"] .tab-dot {
+  border-radius: 1px;
+  background: var(--muted);
+}
+.tabs a[data-status="warn"] .tab-dot {
+  background: var(--warn);
+}
+.tabs a[data-status="fail"] .tab-dot {
+  background: var(--bad);
+}
+/* The current tab is drawn in the ink colour: ring the dot so it stays visible on it. */
+.tabs a[aria-current="page"] .tab-dot {
+  box-shadow: 0 0 0 2px var(--bg);
+}
 .tab-status {
   margin-left: 4px;
+  padding: 0 3px;
+  border-radius: 4px;
   font-family: var(--sans);
   font-size: 12px;
   opacity: 0.8;
+}
+.tab-status.grew {
+  animation: grew 2.5s ease-out;
+}
+@keyframes grew {
+  from {
+    background: var(--ok-bg);
+    color: var(--ok);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-status.grew {
+    animation: none;
+  }
 }
 .tabs a[data-status="warn"]:not([aria-current]) .tab-status {
   color: var(--warn);
@@ -242,6 +287,9 @@ h1 {
 }
 .step[data-state="fail"] p {
   color: var(--bad);
+}
+.step[data-state="note"] .mark::before {
+  content: "–";
 }
 .step[data-state="warn"] .mark {
   background: var(--warn-bg);

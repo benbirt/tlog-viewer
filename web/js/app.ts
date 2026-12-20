@@ -25,7 +25,7 @@ import {
 } from "./verifier.js";
 
 const DEFAULT_PAGE_SIZE = 50;
-/** A checkpoint last witnessed longer ago than this draws a warning. */
+/** A checkpoint last witnessed longer ago than this is marked as stale, or as stopped. */
 const STALE_AFTER_SECONDS = 24 * 60 * 60;
 /** How long the survey of the logs waits for each checkpoint. */
 const SURVEY_TIMEOUT_SECONDS = 10;
@@ -62,12 +62,16 @@ let routed = false;
  * log/2 is empty.
  */
 function defaultOrigin(): string {
-  const withEntries = origins.filter((o) => {
-    const status = statuses.get(o);
-    return typeof status === "object" && status.size > 0;
-  });
-  return withEntries.at(-1) ?? origins[0] ?? "";
+  return origins.filter(hasEntries).at(-1) ?? origins[0] ?? "";
 }
+
+function hasEntries(origin: string): boolean {
+  const status = statuses.get(origin);
+  return typeof status === "object" && status.size > 0;
+}
+
+/** Whether a later log in the policy has entries, so this one is no longer expected to grow. */
+const superseded = (origin: string): boolean => origins.slice(origins.indexOf(origin) + 1).some(hasEntries);
 
 type Entry = CheckedEntry;
 
@@ -258,14 +262,15 @@ function href(r: Route): string {
   return "#" + p.toString().replaceAll("%2F", "/");
 }
 
-/** A log's default view, keeping any simulated failure in effect. */
+/** Route for opening a log, keeping search, filters, page size and any simulated failure. */
 const logRoute = (origin: string): Route => ({
   origin,
   entry: null,
-  q: "",
-  validity: "",
-  publisher: "",
-  problems: false,
+  // Carry the search and filters over so the same search can be run on another log.
+  q: ui.q,
+  validity: ui.validity,
+  publisher: ui.publisher,
+  problems: ui.problems,
   page: 0,
   pageSize: ui.pageSize,
   checkpoint: false,
@@ -285,6 +290,8 @@ function navigate(change: Partial<Route>, history_: "push" | "replace"): void {
   ui = { ...ui, ...change };
   if (history_ === "push") history.pushState(null, "", href(ui));
   else history.replaceState(null, "", href(ui));
+  // The tabs link to the other logs with this search and these filters.
+  renderTabs();
 }
 
 /** Makes the controls show the route, after it changed other than through them. */
@@ -304,7 +311,7 @@ const now = (): number => Date.now() + (faultById(ui.fault)?.clockOffsetMs ?? 0)
 // ---------------------------------------------------------------------------
 // Status display
 
-function setStep(id: StepId, stepState: "" | "busy" | "ok" | "warn" | "fail", text: string): void {
+function setStep(id: StepId, stepState: "" | "busy" | "ok" | "note" | "warn" | "fail", text: string): void {
   const el = $(id);
   el.dataset.state = stepState;
   el.querySelector("p")!.textContent = text;
@@ -330,12 +337,13 @@ async function pool<T>(items: T[], limit: number, fn: (item: T) => Promise<void>
 
 function markCurrentLog(origin: string): void {
   for (const a of $("logs").children) {
-    if ((a as HTMLElement).dataset.origin === origin) {
-      a.setAttribute("aria-current", "page");
-      // On narrow screens the tabs scroll sideways; keep the current one in view.
-      a.scrollIntoView({ block: "nearest", inline: "nearest" });
-    } else {
+    if ((a as HTMLElement).dataset.origin !== origin) {
       a.removeAttribute("aria-current");
+    } else if (!a.hasAttribute("aria-current")) {
+      a.setAttribute("aria-current", "page");
+      // On narrow screens the tabs scroll sideways; bring a newly current tab
+      // into view, but not on refreshes, which would scroll the page back up.
+      a.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
   }
 }
@@ -346,54 +354,79 @@ const statusOf = (r: CheckpointResult): LogStatus => ({
   witnessedAt: r.witnessedAt,
 });
 
-/** A status in a word or two for a tab, in full for its tooltip, and as a state to style it by. */
-function describeStatus(status: LogStatus): { state: string; short: string; full: string } {
+/**
+ * Whether a checkpoint was last witnessed too long ago for a log that is
+ * still publishing. A time no clock could have produced is not old, only
+ * wrong; fmtAge says so.
+ */
+const isStale = (witnessed: bigint | null): witnessed is bigint =>
+  witnessed !== null &&
+  witnessed > 0n &&
+  witnessed <= MAX_UNIX_SECONDS &&
+  now() / 1000 - Number(witnessed) > STALE_AFTER_SECONDS;
+
+/** A status in a few words for a tab, in full for its tooltip, and as a state to style it by. */
+function describeStatus(origin: string, status: LogStatus): { state: string; short: string; full: string } {
   if (status === "unpublished") return { state: "none", short: "not published", full: "No checkpoint published" };
   if (status === "unavailable")
     return { state: "warn", short: "unavailable", full: "The checkpoint could not be fetched or read" };
   if (!status.ok) return { state: "fail", short: "failed checks", full: "The checkpoint failed its checks" };
-  const witnessed = status.witnessedAt === null ? "" : `, witnessed ${fmtUnix(status.witnessedAt)}`;
-  return status.size === 0
-    ? { state: "empty", short: "empty", full: `No entries${witnessed}` }
-    : {
-        state: "ok",
-        short: count(status.size),
-        full: `${count(status.size)} ${status.size === 1 ? "entry" : "entries"}${witnessed}`,
-      };
+  const size = status.size === 0 ? "empty" : count(status.size);
+  const full =
+    (status.size === 0 ? "No entries" : `${count(status.size)} ${status.size === 1 ? "entry" : "entries"}`) +
+    (status.witnessedAt === null ? "" : `, witnessed ${fmtUnix(status.witnessedAt)}`);
+  if (!isStale(status.witnessedAt)) return { state: status.size === 0 ? "empty" : "live", short: size, full };
+  return superseded(origin)
+    ? { state: "stopped", short: `${size} · stopped`, full: `${full}. The log appears to have stopped` }
+    : { state: "warn", short: `${size} · stale`, full: `${full}. Not witnessed for more than 24 hours` };
 }
 
-/** Draws a tab for each log in the policy, with its status once known. */
+const tabs = new Map<string, { a: HTMLAnchorElement; status: HTMLElement }>();
+
+/** Brings the tab of each log in the policy up to date, with its status once known. */
 function renderTabs(): void {
-  $("logs").replaceChildren(
-    ...origins.map((o) => {
-      const status = statuses.get(o);
-      if (!status) return h("a", { href: href(logRoute(o)), "data-origin": o }, o);
-      const { state, short, full } = describeStatus(status);
-      return h(
-        "a",
-        { href: href(logRoute(o)), "data-origin": o, "data-status": state, title: full, "aria-label": `${o}: ${full}` },
-        o,
-        " ",
-        h("span", { class: "tab-status" }, short),
-      );
-    }),
-  );
+  for (const o of origins) {
+    let tab = tabs.get(o);
+    if (!tab) {
+      const status = h("span", { class: "tab-status" });
+      const a = h("a", { "data-origin": o }, h("span", { class: "tab-dot", "aria-hidden": "true" }), o, " ", status);
+      $("logs").append(a);
+      tabs.set(o, (tab = { a, status }));
+    }
+    tab.a.setAttribute("href", href(logRoute(o)));
+    const known = statuses.get(o);
+    if (!known) continue;
+    const { state, short, full } = describeStatus(o, known);
+    tab.a.dataset.status = state;
+    tab.a.title = full;
+    tab.a.setAttribute("aria-label", `${o}: ${full}`);
+    if (tab.status.textContent !== short) tab.status.textContent = short;
+  }
   if (routed) markCurrentLog(ui.origin);
 }
 
 function setStatus(origin: string, status: LogStatus): void {
+  const before = statuses.get(origin);
   statuses.set(origin, status);
   renderTabs();
+  // Highlight the count briefly when a log grows.
+  if (typeof before === "object" && typeof status === "object" && status.size > before.size) {
+    const el = tabs.get(origin)!.status;
+    el.classList.remove("grew");
+    void el.offsetWidth; // restarts the animation
+    el.classList.add("grew");
+  }
 }
 
 /**
- * Fetches and judges the checkpoint of every log, for the tabs and for
- * choosing the log to open. A log the page has loaded in the meantime keeps
- * the status that load gave it.
+ * Fetches and judges the checkpoint of every log other than `except`, for
+ * the tabs and for choosing the log to open. The log on screen keeps the
+ * status its own loading gave it.
  */
-async function surveyLogs(): Promise<void> {
+async function surveyLogs(except?: string): Promise<void> {
   await Promise.all(
     origins.map(async (o) => {
+      if (o === except) return;
       let status: LogStatus;
       try {
         const client = new LogClient(logBaseUrl(o), undefined, AbortSignal.timeout(SURVEY_TIMEOUT_SECONDS * 1000));
@@ -401,9 +434,11 @@ async function surveyLogs(): Promise<void> {
       } catch (e) {
         status = e instanceof HttpError && e.status === 404 ? "unpublished" : "unavailable";
       }
-      if (!statuses.has(o)) setStatus(o, status);
+      if (o !== state?.origin || !statuses.has(o)) setStatus(o, status);
     }),
   );
+  // What the witness step says of an old checkpoint depends on the other logs.
+  if (state?.result && !state.inconsistent) showCheckpointSteps(state, state.result);
 }
 
 /** Set while load() closes the entry drawer, so that doing so keeps the URL. */
@@ -624,24 +659,24 @@ function showCheckpointSteps(s: LogState, result: CheckpointResult): boolean {
   const witnessSigs = result.signatures.filter((x) => x.role === "witness");
   const cosigners = witnessSigs.filter((x) => x.status === "valid");
   const invalid = witnessSigs.filter((x) => x.status === "invalid").length;
-  // A checkpoint the witnesses have not seen for a day may not be the
-  // log's latest: someone serving an old one would look like this.
+  // A checkpoint the witnesses have not seen for a day may not be the log's
+  // latest: someone serving an old one would look like this. So would a log
+  // that has stopped, which is more likely when a later log has entries; the
+  // page cannot tell the two apart.
   const witnessed = result.witnessedAt;
-  // A time no clock could have produced is not old, only wrong; fmtAge says so.
-  const stale =
-    witnessed !== null &&
-    witnessed > 0n &&
-    witnessed <= MAX_UNIX_SECONDS &&
-    now() / 1000 - Number(witnessed) > STALE_AFTER_SECONDS;
+  const stale = isStale(witnessed);
+  const stopped = stale && superseded(s.origin);
   const rule =
     q.kind === "group" ? `${q.count} of ${q.children?.length ?? 0} in “${q.name}”, ${q.threshold} required` : q.name;
   setStep(
     "step-quorum",
-    !q.satisfied ? "fail" : invalid > 0 || stale ? "warn" : "ok",
+    !q.satisfied ? "fail" : invalid > 0 || (stale && !stopped) ? "warn" : stopped ? "note" : "ok",
     `${cosigners.length} valid cosignature${cosigners.length === 1 ? "" : "s"}; ${rule}.` +
-      (witnessed !== null
-        ? ` Witnessed ${fmtAge(witnessed, now())}${stale ? ". More than 24 hours old; this may not be the log's latest checkpoint" : ""}.`
-        : "") +
+      (witnessed === null
+        ? ""
+        : stopped
+          ? ` Last witnessed ${fmtAge(witnessed, now())}. The log appears to have stopped; newer checkpoints being withheld would look the same.`
+          : ` Witnessed ${fmtAge(witnessed, now())}${stale ? ". More than 24 hours old; this may not be the log's latest checkpoint" : ""}.`) +
       (invalid > 0 ? ` ${invalid} cosignature${invalid === 1 ? " is" : "s are"} invalid.` : ""),
   );
 
@@ -1102,8 +1137,17 @@ function renderRows(): void {
   $<HTMLButtonElement>("page-next").disabled = $<HTMLButtonElement>("page-last").disabled = page === pages - 1;
 
   if (indices.length === 0) {
+    // Only this log is searched; offer the same search on other logs with entries.
+    const others = origins.filter((o) => o !== s.origin && hasEntries(o));
     rows.replaceChildren(
-      h("div", { class: "empty" }, s.size === 0 ? "This log has no entries yet." : "No entries match."),
+      h(
+        "div",
+        { class: "empty" },
+        s.size === 0 ? "This log has no entries yet." : "No entries in this log match.",
+        ...(s.size > 0 && others.length > 0
+          ? [" Search ", ...others.flatMap((o, i) => [i > 0 ? ", " : "", h("a", { href: href(logRoute(o)) }, o)]), "."]
+          : []),
+      ),
     );
     return;
   }
@@ -1530,7 +1574,10 @@ async function init(): Promise<void> {
   $("page-prev").addEventListener("click", () => goToPage(ui.page - 1));
   $("page-next").addEventListener("click", () => goToPage(ui.page + 1));
   $("page-last").addEventListener("click", () => goToPage(Infinity));
-  $("refresh").addEventListener("click", () => void load(ui.origin));
+  $("refresh").addEventListener("click", () => {
+    void load(ui.origin);
+    void surveyLogs(ui.origin);
+  });
 
   const keys = $<HTMLDetailsElement>("keys");
   keys.addEventListener("toggle", () => {
@@ -1592,16 +1639,23 @@ async function init(): Promise<void> {
   // for the survey. One that names a log does not.
   renderTabs();
   const surveyed = surveyLogs();
-  if (!origins.includes(new URLSearchParams(location.hash.slice(1)).get("log") ?? "")) await surveyed;
+  if (!origins.includes(new URLSearchParams(location.hash.slice(1)).get("log") ?? "")) {
+    setStep("step-log", "busy", "Finding the current log…");
+    await surveyed;
+  }
   onRoute();
 
-  // Follow the log while the page is being looked at, and catch up when it
-  // is looked at again.
+  // Follow the log, and keep the other logs' tabs up to date, while the page
+  // is being looked at. Catch up when it is looked at again.
+  const check = () => {
+    void refresh();
+    void surveyLogs(state?.origin);
+  };
   setInterval(() => {
-    if (!document.hidden) void refresh();
+    if (!document.hidden) check();
   }, REFRESH_SECONDS * 1000);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && Date.now() - lastChecked > REFRESH_SECONDS * 1000) void refresh();
+    if (!document.hidden && Date.now() - lastChecked > REFRESH_SECONDS * 1000) check();
   });
 }
 

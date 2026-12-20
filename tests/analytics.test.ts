@@ -35,7 +35,8 @@ test("only an ordinary visit to the deployed site is counted", () => {
 });
 
 test("a step's outcome is one of four, whatever the page shows", () => {
-  assert.deepEqual(["ok", "warn", "fail", "", "busy", undefined].map(stepOutcome), [
+  assert.deepEqual(["ok", "note", "warn", "fail", "", "busy", undefined].map(stepOutcome), [
+    "ok",
     "ok",
     "warn",
     "fail",
