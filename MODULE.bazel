@@ -27,7 +27,7 @@ git_override(
 bazel_dep(name = "google-tlog-witness", version = "0.0.1", repo_name = "google_tlog_witness")
 git_override(
     module_name = "google-tlog-witness",
-    commit = "3c36aedaeb8ef50d268069836360d00f0c953199",
+    commit = "dc0a5d98184e1ffae4c6f308832d8b449e4c5cd6",
     remote = "https://github.com/google/google-tlog-witness.git",
 )
 
