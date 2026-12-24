@@ -6,12 +6,12 @@
   "packageManager": "pnpm@10.28.0",
   "devDependencies": {
     "@types/node": "24.19.5",
-    "playwright-core": "1.66.0",
-    "typescript": "7.0.2"
+    "playwright-core": "1.66.1",
+    "typescript": "7.1.2"
   },
   "dependencies": {
-    "@noble/curves": "2.5.0",
+    "@noble/curves": "2.5.1",
     "jose": "6.3.1",
-    "posthog-js": "1.458.9"
+    "posthog-js": "1.467.2"
   }
 }
