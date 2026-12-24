@@ -116,6 +116,6 @@ use_repo(tf_providers, "tf_providers")
 bazel_dep(name = "posthog", version = "0.0.0", dev_dependency = True)
 git_override(
     module_name = "posthog",
-    commit = "07b7ed5b7ae6720e5500354be918c8e7bc60563a",
+    commit = "e9730689aa9a66c281a36f774944dcc34d0bc513",
     remote = "https://github.com/benbirt/posthog.git",
 )
